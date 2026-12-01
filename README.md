@@ -1,0 +1,75 @@
+# Home Shelves
+
+A console-style Home page for [Playnite](https://playnite.link) desktop mode. It adds a **Home** entry to the sidebar that shows the library as shelves of covers, with a large banner for the selected game, tabs for top-level tags, and a quick search window that opens when you type in the Windows Start menu.
+
+Requires Playnite 10 on Windows 10 or 11.
+
+## Layout
+
+- **Tabs** along the top: **All**, then one tab per tag. Switch with Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+1 to Ctrl+9, or the mouse's back and forward buttons.
+- **All** shows Recently played, a section per tag, Untagged, Rarely used and Hidden. A tag's tab shows a section per category within that tag.
+- **Rows or Grid**, switched with the icons next to the search box. Rows scroll sideways; Grid shows every item.
+- **Sorting** per section: click the sort label next to a section's title (name, recently played, playtime, recently added or install size). Favorites always come first.
+- **Rarely used** collects items not played for a set number of days, so installed-but-unused things don't crowd the shelves.
+- **Hide from Home** (right-click a cover) moves an item to the Hidden section without hiding it in Playnite.
+
+## The banner
+
+Selecting a game shows a banner with its art, a Play button and its details: last played, playtime, install size, genres, developer, release date, library, completion status, scores, features, description and links.
+
+For Steam games the banner uses the hero image and logo from the Steam client's local library cache, so the art matches Steam's own library. Other games use Playnite's background image, or a blurred cover. Once the banner scrolls out of view, a compact bar with the Play button stays at the top.
+
+The Play button shows **Launching…** and **Running** while a game starts and runs; pressing it while the game runs switches to the game's window.
+
+## Controls
+
+| Action | Input |
+|---|---|
+| Select | Click, or the arrow keys |
+| Play | Double-click, Enter, or the Play button |
+| Search | Start typing anywhere on Home |
+| Clear search | Esc |
+| Menu for an item | Right-click |
+
+## Start menu typing
+
+With **Typing in the Start menu searches Playnite** turned on, pressing Win and typing a letter or number closes the Start menu and opens a Playnite search window instead, on the monitor where the Start menu opened. Hold Shift while typing to use Windows search as normal.
+
+| Action | Input |
+|---|---|
+| Move through results | Up / Down |
+| Play | Enter or double-click |
+| Show in Home | Ctrl+Enter |
+| Delete the last word | Ctrl+Backspace |
+| Close | Esc, Win, Alt+Tab, or click outside the window |
+
+Windows doesn't always let an app take keyboard focus from the app in front (a fullscreen game, for example). When that happens, the search window still receives what you type, and the keys don't reach the app behind it.
+
+The **Start menu typing opens** setting can send typing to Home's search instead of the search window.
+
+## Launch check
+
+Entries added by hand (not imported by a library plugin) are checked at startup: a missing program file, missing folder or uninstalled Microsoft Store app is reported in a notification, and the item gets a red **!** on its cover and a "Won't launch" note in the banner.
+
+## Settings
+
+The gear at the top right opens:
+
+- Tile size
+- What Recently played shows: everything, or only the first tag
+- After how many days unused items move to Rarely used (or never)
+- Where Start menu typing goes: the search window or Home
+- Open Playnite on Home at startup
+- Start menu typing on or off
+
+## Building and installing
+
+Building needs the .NET 8 SDK on any OS; the project targets .NET Framework 4.6.2 through reference assemblies.
+
+```
+dotnet build src -c Release
+```
+
+The DLL is written next to `extension.yaml`. Copy the folder (with `extension.yaml` and `HomeShelves.dll`) to `%APPDATA%\Playnite\Extensions\HomeShelves` while Playnite is closed, then start Playnite. Playnite locks the DLL while running, so close it before replacing the file.
+
+The version is set in `extension.yaml` only; the build reads it from there.
