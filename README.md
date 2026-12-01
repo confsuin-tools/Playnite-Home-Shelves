@@ -33,7 +33,7 @@ The Play button shows **Launching…** and **Running** while a game starts and r
 
 ## Searching on Home
 
-Typing on Home opens the same result list as the Start menu search (below), dropping down from the search box: games, Windows apps and the Windows search row, with the same keys. Ctrl+Enter on a game closes the list and selects the game on the page. **Typing on Home shows** can switch this to filtering the shelves themselves, or to both at once.
+Home's search box is the same box as the Start menu search (below): typing expands it into the results, with games, Windows apps and the Windows search row, and the same keys. Ctrl+Enter on a game closes the list and selects the game on the page. **Typing on Home shows** can switch this to filtering the shelves themselves, or to both at once.
 
 ## Start menu typing
 

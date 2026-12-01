@@ -40,30 +40,12 @@ namespace HomeShelves
             if (Application.Current.TryFindResource("FontFamily") is FontFamily font)
                 FontFamily = font;
 
-            var icon = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 18, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 12, 0) };
-            Theme(icon, TextBlock.ForegroundProperty, "TextBrushDarker", Dim);
-            _search = new TextBox { FontSize = 20, BorderThickness = new Thickness(0), Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center };
-            Theme(_search, Control.ForegroundProperty, "TextBrush", Brushes.White);
-            Theme(_search, TextBoxBase.CaretBrushProperty, "TextBrush", Brushes.White);
-            _list = new SearchList(plugin, () => _search.Text, Hide);
+            // The same search panel as Home's search bar, always open here.
+            var panel = new SearchPanel(plugin, Hide, 20, new Thickness(14, 12, 14, 10)) { Margin = new Thickness(16), Expanded = true };
+            _search = panel.Box;
+            _list = panel.List;
             _search.TextChanged += (s, e) => _list.Refresh();
-            var searchRow = new DockPanel { Margin = new Thickness(8, 6, 8, 10) };
-            DockPanel.SetDock(icon, Dock.Left);
-            searchRow.Children.Add(icon);
-            searchRow.Children.Add(_search);
-
-            var stack = new StackPanel();
-            stack.Children.Add(searchRow);
-            stack.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)) });
-            stack.Children.Add(_list.Caption);
-            stack.Children.Add(_list.Rows);
-            stack.Children.Add(_list.Hint);
-
-            var frame = new Border { Child = stack, CornerRadius = new CornerRadius(12), Padding = new Thickness(10), BorderThickness = new Thickness(1), Margin = new Thickness(16) };
-            Theme(frame, Border.BackgroundProperty, "PopupBackgroundBrush", new SolidColorBrush(Color.FromRgb(0x1C, 0x1F, 0x26)));
-            Theme(frame, Border.BorderBrushProperty, "PopupBorderBrush", new SolidColorBrush(Color.FromRgb(0x3A, 0x40, 0x4C)));
-            frame.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Opacity = 0.5 };
-            Content = frame;
+            Content = panel;
 
             PreviewKeyDown += OnKey;
             Deactivated += (s, e) => OnDeactivated();
@@ -161,17 +143,6 @@ namespace HomeShelves
         [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
         [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
-
-        private static readonly Brush Dim = new SolidColorBrush(Color.FromRgb(0xA3, 0xA3, 0xA3));
-
-        // This window isn't inside Playnite's main window, so only app-wide theme resources reach it; fall back when the theme keeps them elsewhere.
-        private static void Theme(FrameworkElement element, DependencyProperty property, string key, Brush fallback)
-        {
-            if (Application.Current.TryFindResource(key) != null)
-                element.SetResourceReference(property, key);
-            else
-                element.SetValue(property, fallback);
-        }
 
         private void OnKey(object sender, KeyEventArgs e)
         {

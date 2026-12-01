@@ -216,10 +216,10 @@ namespace HomeShelves
             Hint.Text = string.Join("     ", parts);
         }
 
-        private static readonly Brush Dim = new SolidColorBrush(Color.FromRgb(0xA3, 0xA3, 0xA3));
+        internal static readonly Brush Dim = new SolidColorBrush(Color.FromRgb(0xA3, 0xA3, 0xA3));
 
         // This window isn't inside Playnite's main window, so only app-wide theme resources reach it; fall back when the theme keeps them elsewhere.
-        private static void Theme(FrameworkElement element, DependencyProperty property, string key, Brush fallback)
+        internal static void Theme(FrameworkElement element, DependencyProperty property, string key, Brush fallback)
         {
             if (Application.Current.TryFindResource(key) != null)
                 element.SetResourceReference(property, key);

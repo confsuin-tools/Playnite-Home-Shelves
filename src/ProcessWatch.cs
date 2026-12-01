@@ -14,7 +14,9 @@ namespace HomeShelves
 {
     // Finds games and apps that are running without Playnite knowing: started before Playnite was (re)started, or
     // started outside it. A process counts when it's the entry's program file, or, for games a library imported,
-    // when it runs from the game's install folder.
+    // when it runs from the game's install folder. A program file only counts when it identifies the entry: not one
+    // of Windows' own programs (explorer.exe opening a folder or a document runs anyway) and not one several
+    // entries share.
     internal class ProcessWatch
     {
         private static readonly ILogger _logger = LogManager.GetLogger();
@@ -82,6 +84,7 @@ namespace HomeShelves
                 Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.Desktop
             }.Select(f => Normalize(Environment.GetFolderPath(f))).Where(f => f != null), StringComparer.OrdinalIgnoreCase);
 
+            var windows = Normalize(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
             var targets = new List<Target>();
             foreach (var game in _api.Database.Games.Where(g => g.IsInstalled))
             {
@@ -91,7 +94,8 @@ namespace HomeShelves
                     if (!action.IsPlayAction || action.Type != GameActionType.File || string.IsNullOrWhiteSpace(action.Path))
                         continue;
                     var file = Expand(game, action.Path);
-                    if (file != null && file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    if (file != null && file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                        && !(windows != null && file.StartsWith(windows + "\\", StringComparison.OrdinalIgnoreCase)))
                         target.Files.Add(file);
                 }
                 if (game.PluginId != Guid.Empty && !string.IsNullOrWhiteSpace(game.InstallDirectory))
@@ -101,10 +105,13 @@ namespace HomeShelves
                     if (folder != null && Path.GetPathRoot(folder) != folder && !broad.Contains(folder))
                         target.Folder = folder.TrimEnd('\\') + "\\";
                 }
-                if (target.Files.Count > 0 || target.Folder != null)
-                    targets.Add(target);
+                targets.Add(target);
             }
-            return targets;
+
+            var shared = targets.SelectMany(t => t.Files).GroupBy(f => f, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+            foreach (var target in targets)
+                target.Files.ExceptWith(shared);
+            return targets.Where(t => t.Files.Count > 0 || t.Folder != null).ToList();
         }
 
         private string Expand(Game game, string path)
