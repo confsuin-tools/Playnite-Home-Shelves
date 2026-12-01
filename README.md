@@ -47,6 +47,16 @@ Windows doesn't always let an app take keyboard focus from the app in front (a f
 
 The **Start menu typing opens** setting can send typing to Home's search instead of the search window.
 
+## Playnite on the desktop
+
+Three options make Playnite behave like a home screen on the Windows desktop. All are off until turned on in the settings card.
+
+- **Win+D shows Playnite**: the first press minimizes the other windows and brings Playnite forward; the second press brings them back, as Windows' own Win+D does. **Only on Playnite's screen** limits it to the windows on Playnite's monitor. Without Playnite running, Win+D works as normal.
+- **Clicking Playnite keeps it behind other windows**: clicking into Playnite gives it focus without covering the windows in front of it, and closing the Start menu doesn't raise it either. Win+D, Alt+Tab, the taskbar and the tray icon still bring it to the front.
+- **Hide Playnite's taskbar button**: Playnite stays reachable through Alt+Tab, Win+D and the tray icon.
+
+Windows running as administrator can't be minimized or restored by Win+D unless Playnite also runs as administrator.
+
 ## Launch check
 
 Entries added by hand (not imported by a library plugin) are checked at startup: a missing program file, missing folder or uninstalled Microsoft Store app is reported in a notification, and the item gets a red **!** on its cover and a "Won't launch" note in the banner.
@@ -61,6 +71,7 @@ The gear at the top right opens:
 - Where Start menu typing goes: the search window or Home
 - Open Playnite on Home at startup
 - Start menu typing on or off
+- The three desktop options above
 
 ## Building and installing
 

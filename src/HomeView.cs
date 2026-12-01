@@ -24,6 +24,9 @@ namespace HomeShelves
         private const double BaseTileHeight = 200;
         private const int RecentCount = 12;
         private const string IconFont = "Segoe MDL2 Assets";
+        // Gap between the sidebar and the page, matching Playnite's own views.
+        internal const double PageLeft = 12;
+        private const double TabTextSize = 22;
 
         private readonly HomeShelvesPlugin _plugin;
         private readonly IPlayniteAPI _api;
@@ -92,7 +95,8 @@ namespace HomeShelves
 
             // The window's caption buttons sit over the top-right corner, so keep clear of them,
             // and let clicks through the window chrome to the header controls.
-            _header = new Grid { Margin = new Thickness(30, 14, 150, 6) };
+            // Whole pixels throughout the header, so icons are drawn where the underline fitting measured them.
+            _header = new Grid { Margin = new Thickness(PageLeft, 14, 150, 6), UseLayoutRounding = true };
             _header.Children.Add(_tabs);
             _header.Children.Add(right);
             WindowChrome.SetIsHitTestVisibleInChrome(_tabs, true);
@@ -174,9 +178,9 @@ namespace HomeShelves
         private void BuildTabs()
         {
             _tabs.Children.Clear();
-            _tabs.Children.Add(HeaderTab("All", 22, () => _state.TagId == null && _search.Text.Length == 0, () => SetTab(null)));
+            _tabs.Children.Add(HeaderTab("All", TabTextSize, () => _state.TagId == null && _search.Text.Length == 0, () => SetTab(null)));
             foreach (var tag in OrderedTags())
-                _tabs.Children.Add(HeaderTab(tag.Name, 22, () => _state.TagId == tag.Id && _search.Text.Length == 0, () => SetTab(tag.Id)));
+                _tabs.Children.Add(HeaderTab(tag.Name, TabTextSize, () => _state.TagId == tag.Id && _search.Text.Length == 0, () => SetTab(tag.Id)));
         }
 
         private void BuildLayoutSwitch()
@@ -206,7 +210,17 @@ namespace HomeShelves
                 VerticalAlignment = VerticalAlignment.Bottom,
                 RenderTransform = new TranslateTransform(0, 7)
             };
-            var tab = new Grid { Margin = new Thickness(0, 0, 24, 0), Background = Brushes.Transparent, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center };
+            if (font != null)
+                FitUnderlineToIcon(label, underline);
+            // Whole pixels, so the underline is as crisp under an icon as under text.
+            var tab = new Grid { Margin = new Thickness(0, 0, 24, 0), Background = Brushes.Transparent, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, UseLayoutRounding = true };
+            if (font != null)
+            {
+                // Icon tabs are as tall as the text tabs, so every underline sits on the same line instead of
+                // hugging the smaller icon.
+                var textFont = Application.Current.TryFindResource("FontFamily") as FontFamily ?? SystemFonts.MessageFontFamily;
+                tab.Height = Math.Round(textFont.LineSpacing * TabTextSize);
+            }
             tab.Children.Add(label);
             tab.Children.Add(underline);
 
@@ -281,7 +295,9 @@ namespace HomeShelves
                 return;
             var gear = _gear.TransformToAncestor(this).Transform(new Point(0, 0));
             var right = Math.Max(8, ActualWidth - gear.X - _gear.ActualWidth);
-            _settingsPanel.Margin = new Thickness(0, gear.Y + _gear.ActualHeight + 10, right - 6, 0);
+            var top = gear.Y + _gear.ActualHeight + 10;
+            _settingsPanel.Margin = new Thickness(0, top, right - 6, 0);
+            _settingsPanel.MaxHeight = Math.Max(200, ActualHeight - top - 16);
         }
 
         private Border BuildSettings()
@@ -356,7 +372,7 @@ namespace HomeShelves
             startGroup.Children.Add(target);
 
             var checks = Group();
-            var openOnStart = new CheckBox { Content = "Open Playnite on Home", IsChecked = _state.OpenOnStart, Margin = new Thickness(0, 12, 0, 0) };
+            var openOnStart = new CheckBox { Content = Wrapped("Open Playnite on Home"), IsChecked = _state.OpenOnStart, Margin = new Thickness(0, 12, 0, 0) };
             openOnStart.Click += (s, e) =>
             {
                 _state.OpenOnStart = openOnStart.IsChecked == true;
@@ -366,7 +382,7 @@ namespace HomeShelves
 
             var winKey = new CheckBox
             {
-                Content = "Typing in the Start menu searches Playnite",
+                Content = Wrapped("Typing in the Start menu searches Playnite"),
                 IsChecked = _state.WinKeySearch,
                 Margin = new Thickness(0, 8, 0, 0),
                 ToolTip = "Press Win and start typing to search Playnite instead. Hold Shift while typing to use Windows search."
@@ -374,9 +390,50 @@ namespace HomeShelves
             winKey.Click += (s, e) => _plugin.SetWinKeySearch(winKey.IsChecked == true);
             checks.Children.Add(winKey);
 
+            var desktop = Group();
+            desktop.Children.Add(SettingLabel("Playnite on the desktop"));
+            var homeKey = new CheckBox { Content = Wrapped("Win+D shows Playnite"), IsChecked = _state.HomeKey, ToolTip = "Minimizes the other windows and shows Playnite. Press Win+D again to bring them back." };
+            var screenOnly = new CheckBox
+            {
+                Content = Wrapped("Only on Playnite's screen"),
+                IsChecked = _state.HomeKeyScreenOnly,
+                IsEnabled = _state.HomeKey,
+                Margin = new Thickness(22, 6, 0, 0),
+                ToolTip = "Win+D only minimizes the windows on the screen Playnite is on."
+            };
+            homeKey.Click += (s, e) =>
+            {
+                _plugin.SetHomeKey(homeKey.IsChecked == true);
+                screenOnly.IsEnabled = homeKey.IsChecked == true;
+            };
+            screenOnly.Click += (s, e) =>
+            {
+                _state.HomeKeyScreenOnly = screenOnly.IsChecked == true;
+                _state.Save();
+            };
+            var stayBehind = new CheckBox
+            {
+                Content = Wrapped("Clicking Playnite keeps it behind other windows"),
+                IsChecked = _state.StayBehind,
+                Margin = new Thickness(0, 8, 0, 0),
+                ToolTip = "Playnite still comes to the front through Win+D, Alt+Tab or its tray icon."
+            };
+            stayBehind.Click += (s, e) =>
+            {
+                _state.StayBehind = stayBehind.IsChecked == true;
+                _state.Save();
+            };
+            var hideTab = new CheckBox { Content = Wrapped("Hide Playnite's taskbar button"), IsChecked = _state.HideTaskbarButton, Margin = new Thickness(0, 8, 0, 0), ToolTip = "Playnite stays in Alt+Tab and the tray." };
+            hideTab.Click += (s, e) => _plugin.SetHideTaskbarButton(hideTab.IsChecked == true);
+            desktop.Children.Add(homeKey);
+            desktop.Children.Add(screenOnly);
+            desktop.Children.Add(stayBehind);
+            desktop.Children.Add(hideTab);
+
             var card = new Border
             {
-                Child = panel,
+                // Scrolls when the window is too short for the whole card.
+                Child = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
                 Width = 340,
                 Padding = new Thickness(18, 14, 18, 16),
                 CornerRadius = new CornerRadius(10),
@@ -392,6 +449,64 @@ namespace HomeShelves
             return card;
         }
 
+        // An icon font glyph is drawn somewhere inside a wider box, and where exactly depends on the screen's scaling
+        // and how the text is rasterized. So the icon is drawn off-screen at the real scaling and the underline is fitted
+        // to the pixels it actually covers.
+        private static void FitUnderlineToIcon(TextBlock label, Border underline)
+        {
+            underline.HorizontalAlignment = HorizontalAlignment.Left;
+            var fitted = Size.Empty;
+            var fittedScale = 0.0;
+            label.LayoutUpdated += (s, e) =>
+            {
+                if (!label.IsVisible || label.ActualWidth <= 0)
+                    return;
+                var dpi = VisualTreeHelper.GetDpi(label);
+                var size = new Size(label.ActualWidth, label.ActualHeight);
+                if (size == fitted && dpi.DpiScaleX == fittedScale)
+                    return;
+                fitted = size;
+                fittedScale = dpi.DpiScaleX;
+
+                var width = (int)Math.Ceiling(size.Width * dpi.DpiScaleX);
+                var height = (int)Math.Ceiling(size.Height * dpi.DpiScaleY);
+                var bitmap = new RenderTargetBitmap(width, height, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+                var visual = new DrawingVisual();
+                using (var dc = visual.RenderOpen())
+                {
+                    // Mapped one-to-one onto the label's own layout box, not stretched to fit the drawn icon.
+                    var brush = new VisualBrush(label)
+                    {
+                        Stretch = Stretch.None,
+                        ViewboxUnits = BrushMappingMode.Absolute,
+                        Viewbox = new Rect(size),
+                        ViewportUnits = BrushMappingMode.Absolute,
+                        Viewport = new Rect(size),
+                        AlignmentX = AlignmentX.Left,
+                        AlignmentY = AlignmentY.Top
+                    };
+                    dc.DrawRectangle(brush, null, new Rect(size));
+                }
+                bitmap.Render(visual);
+                var pixels = new byte[width * height * 4];
+                bitmap.CopyPixels(pixels, width * 4, 0);
+
+                int left = -1, right = -1;
+                for (var x = 0; x < width && left < 0; x++)
+                    for (var y = 0; y < height; y++)
+                        if (pixels[(y * width + x) * 4 + 3] >= 128) { left = x; break; }
+                for (var x = width - 1; x >= 0 && right < 0; x--)
+                    for (var y = 0; y < height; y++)
+                        if (pixels[(y * width + x) * 4 + 3] >= 128) { right = x; break; }
+                if (left < 0)
+                    return;
+                underline.Margin = new Thickness(left / dpi.DpiScaleX, 0, 0, 0);
+                underline.Width = (right - left + 1) / dpi.DpiScaleX;
+            };
+        }
+
+        private static TextBlock Wrapped(string text) => new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
+
         private static TextBlock SettingLabel(string text)
         {
             var label = new TextBlock { Text = text, Margin = new Thickness(0, 10, 0, 6) };
@@ -406,7 +521,7 @@ namespace HomeShelves
             _tiles.Clear();
             _framesByGame.Clear();
             _runBadges.Clear();
-            _sections = new StackPanel { Margin = new Thickness(30, 0, 20, 30) };
+            _sections = new StackPanel { Margin = new Thickness(PageLeft, 0, PageLeft - 8, 30) }; // tiles add 8 on their right
 
             var query = _search.Text.Trim();
             if (query.Length > 0)
@@ -849,7 +964,7 @@ namespace HomeShelves
                     left = Math.Min(left, p.X);
             }
             var right = left == double.MaxValue ? 200 : Math.Max(30, ActualWidth - left + 16);
-            _header.Margin = new Thickness(30, 14, right, 6);
+            _header.Margin = new Thickness(PageLeft, 14, right, 6);
         }
 
         private static IEnumerable<T> Descendants<T>(DependencyObject node) where T : DependencyObject

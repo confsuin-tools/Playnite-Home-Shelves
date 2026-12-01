@@ -24,6 +24,10 @@ namespace HomeShelves
         public bool OpenOnStart { get; set; } = true;
         public bool WinKeySearch { get; set; } = true;
         public WinKeyTarget WinKeyTarget { get; set; } = WinKeyTarget.QuickSearch;
+        public bool HomeKey { get; set; }
+        public bool HomeKeyScreenOnly { get; set; }
+        public bool StayBehind { get; set; }
+        public bool HideTaskbarButton { get; set; }
         public Dictionary<string, SortMode> Sorts { get; } = new Dictionary<string, SortMode>();
         public HashSet<Guid> Hidden { get; } = new HashSet<Guid>();
 
@@ -62,6 +66,14 @@ namespace HomeShelves
                     state.WinKeySearch = winKey;
                 else if (key == "winKeyTarget" && Enum.TryParse(value, out WinKeyTarget target))
                     state.WinKeyTarget = target;
+                else if (key == "homeKey" && bool.TryParse(value, out var homeKey))
+                    state.HomeKey = homeKey;
+                else if (key == "homeKeyScreenOnly" && bool.TryParse(value, out var screenOnly))
+                    state.HomeKeyScreenOnly = screenOnly;
+                else if (key == "stayBehind" && bool.TryParse(value, out var stayBehind))
+                    state.StayBehind = stayBehind;
+                else if (key == "hideTaskbarButton" && bool.TryParse(value, out var hideTab))
+                    state.HideTaskbarButton = hideTab;
                 else if (key.StartsWith("sort.") && Enum.TryParse(value, out SortMode sort))
                     state.Sorts[key.Substring(5)] = sort;
                 else if (key == "hidden" && Guid.TryParse(value, out var hidden))
@@ -82,7 +94,11 @@ namespace HomeShelves
                 "rarelyUsedDays=" + RarelyUsedDays,
                 "openOnStart=" + OpenOnStart,
                 "winKeySearch=" + WinKeySearch,
-                "winKeyTarget=" + WinKeyTarget
+                "winKeyTarget=" + WinKeyTarget,
+                "homeKey=" + HomeKey,
+                "homeKeyScreenOnly=" + HomeKeyScreenOnly,
+                "stayBehind=" + StayBehind,
+                "hideTaskbarButton=" + HideTaskbarButton
             };
             if (TagId.HasValue)
                 lines.Add("tag=" + TagId.Value);

@@ -37,6 +37,14 @@ namespace HomeShelves
         // behind the Start menu (a game, say), so while it's open but not focused, its keys are taken here
         // and a click outside it closes it.
         internal volatile IntPtr QuickSearchHandle = IntPtr.Zero;
+
+        // Which features use the hook: Start menu typing, and Win+D showing Playnite.
+        internal volatile bool SearchEnabled;
+        internal volatile bool HomeKeyEnabled;
+        private bool _homeKeyHeld;
+        private int _winHeld;            // the Win key physically held, or 0
+        private bool _winReleasedEarly;  // Win already released for Windows while still physically held
+        private const int VK_D = 0x44, VK_MASK = 0xE8, WM_KEYUP = 0x0101, WM_SYSKEYUP = 0x0105;
         private readonly Dictionary<uint, string> _processNames = new Dictionary<uint, string>();
         private readonly uint _ownProcessId = (uint)Process.GetCurrentProcess().Id;
         private IntPtr _hook = IntPtr.Zero;
@@ -58,12 +66,6 @@ namespace HomeShelves
             problem = null;
             if (_thread != null)
                 return true;
-
-            if (!StartProcesses.Any(p => Process.GetProcessesByName(p).Length > 0))
-            {
-                problem = "none of the Start menu processes it looks for (" + string.Join(", ", StartProcesses) + ") are running on this version of Windows";
-                return false;
-            }
 
             var ready = new ManualResetEventSlim();
             var error = 0;
@@ -123,17 +125,34 @@ namespace HomeShelves
 
         public void Dispose() => Stop();
 
+        public bool IsRunning => _thread != null;
+
+        // Why Start menu typing can't be redirected on this PC, or null when it can.
+        public static string StartMenuProblem() =>
+            StartProcesses.Any(p => Process.GetProcessesByName(p).Length > 0)
+                ? null
+                : "none of the Start menu processes it looks for (" + string.Join(", ", StartProcesses) + ") are running on this version of Windows";
+
         private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
         {
             try
             {
-                if (nCode >= 0 && (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN))
+                if (nCode >= 0)
                 {
                     var info = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
+                    var down = wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN;
+                    var up = wParam == (IntPtr)WM_KEYUP || wParam == (IntPtr)WM_SYSKEYUP;
                     if ((info.flags & LLKHF_INJECTED) == 0)
-                        CloseQuickSearchOnSwitch(info.vkCode);
-                    if ((info.flags & LLKHF_INJECTED) == 0 && (TakeForQuickSearch(info.vkCode) || Handle(info.vkCode)))
-                        return (IntPtr)1;
+                    {
+                        if (WinKeys(info.vkCode, down, up))
+                            return (IntPtr)1;
+                        if (down)
+                        {
+                            CloseQuickSearchOnSwitch(info.vkCode);
+                            if (TakeForQuickSearch(info.vkCode) || (SearchEnabled && Handle(info.vkCode)))
+                                return (IntPtr)1;
+                        }
+                    }
                 }
             }
             catch (Exception e)
@@ -161,6 +180,68 @@ namespace HomeShelves
                 _logger.Error(e, "Home Shelves: quick search mouse hook failed");
             }
             return CallNextHookEx(_mouseHook, nCode, wParam, lParam);
+        }
+
+        // Win+D shows Playnite instead of the desktop. True when the key was taken.
+        //
+        // Showing Playnite injects input to get past Windows' focus rules, and while Windows still sees Win held,
+        // that input counts as a Win shortcut and opens the Start menu. So on Win+D, Win is released for Windows
+        // straight away, after an unused key so the release itself doesn't open Start either. The real release
+        // that follows later is then swallowed.
+        private bool WinKeys(int vk, bool down, bool up)
+        {
+            if (vk == VK_LWIN || vk == VK_RWIN)
+            {
+                if (down)
+                {
+                    if (_winHeld == 0)
+                        _winHeld = vk;
+                    return _winReleasedEarly; // repeats of a held key mustn't press it again for Windows
+                }
+                if (up)
+                {
+                    _winHeld = 0;
+                    if (_winReleasedEarly)
+                    {
+                        _winReleasedEarly = false;
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            if (vk == VK_D)
+            {
+                if (up && _homeKeyHeld)
+                {
+                    _homeKeyHeld = false;
+                    return true;
+                }
+                if (down && HomeKeyEnabled && _winHeld != 0 && !IsDown(VK_SHIFT) && !IsDown(VK_CONTROL) && !IsDown(VK_MENU))
+                {
+                    if (!_homeKeyHeld) // holding D repeats the key; only the first press counts
+                    {
+                        _homeKeyHeld = true;
+                        if (!_winReleasedEarly)
+                        {
+                            Foreground.SendKeys(new KeyStroke(VK_MASK, false), new KeyStroke(VK_MASK, true), new KeyStroke(_winHeld, true));
+                            _winReleasedEarly = true;
+                        }
+                        Application.Current.Dispatcher.BeginInvoke(new Action(_plugin.ToggleHome));
+                    }
+                    return true;
+                }
+            }
+
+            // Another key while Win is still held but already released for Windows: press Win again first, in order,
+            // so shortcuts like Win+E still work after a Win+D.
+            if (down && _winReleasedEarly)
+            {
+                _winReleasedEarly = false;
+                Foreground.SendKeys(new KeyStroke(_winHeld, false), new KeyStroke(vk, false));
+                return true;
+            }
+            return false;
         }
 
         // Win and Alt+Tab mean the user is going somewhere else, so the quick search closes. The key still goes through.

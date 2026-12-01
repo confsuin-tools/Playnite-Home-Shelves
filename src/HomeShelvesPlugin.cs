@@ -48,7 +48,10 @@ namespace HomeShelves
                 Opened = () => new HomeView(this)
             };
             _winKeySearch = new WinKeySearch(this);
+            _desktop = new DesktopHome(State);
         }
+
+        private readonly DesktopHome _desktop;
 
         public override IEnumerable<SidebarItem> GetSidebarItems()
         {
@@ -59,14 +62,18 @@ namespace HomeShelves
         {
             if (State.OpenOnStart)
                 Application.Current.Dispatcher.BeginInvoke(new Action(() => OpenHome()), DispatcherPriority.ApplicationIdle);
-            if (State.WinKeySearch)
-                SetWinKeySearch(true);
+            Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _desktop.Start();
+                UpdateKeyboardHook();
+            }), DispatcherPriority.ApplicationIdle);
             Application.Current.Dispatcher.BeginInvoke(new Action(ReportBrokenEntries), DispatcherPriority.ApplicationIdle);
         }
 
         public override void OnApplicationStopped(OnApplicationStoppedEventArgs args)
         {
             _winKeySearch.Dispose();
+            _desktop.Stop();
         }
 
         // ---------- running state ----------
@@ -168,19 +175,42 @@ namespace HomeShelves
         {
             State.WinKeySearch = on;
             State.Save();
-            if (!on)
-            {
+            UpdateKeyboardHook();
+        }
+
+        internal void SetHomeKey(bool on)
+        {
+            State.HomeKey = on;
+            State.Save();
+            UpdateKeyboardHook();
+        }
+
+        internal void SetHideTaskbarButton(bool on)
+        {
+            State.HideTaskbarButton = on;
+            State.Save();
+            _desktop.ApplyTaskbarButton();
+        }
+
+        internal void ToggleHome() => _desktop.ToggleHome();
+
+        // One keyboard hook serves both Start menu typing and Win+D; it runs while either is on.
+        private void UpdateKeyboardHook()
+        {
+            var searchProblem = State.WinKeySearch ? WinKeySearch.StartMenuProblem() : null;
+            _winKeySearch.SearchEnabled = State.WinKeySearch && searchProblem == null;
+            _winKeySearch.HomeKeyEnabled = State.HomeKey;
+            PlayniteApi.Notifications.Remove("HomeShelves_winkey");
+
+            string problem = null;
+            if (!_winKeySearch.SearchEnabled && !_winKeySearch.HomeKeyEnabled)
                 _winKeySearch.Stop();
-                PlayniteApi.Notifications.Remove("HomeShelves_winkey");
-                return;
-            }
-            if (!_winKeySearch.Start(out var problem))
-            {
-                PlayniteApi.Notifications.Add(
-                    "HomeShelves_winkey",
-                    "Home Shelves can't take over Start menu typing: " + problem + ".",
-                    NotificationType.Error);
-            }
+            else
+                _winKeySearch.Start(out problem);
+
+            problem = problem ?? searchProblem;
+            if (problem != null)
+                PlayniteApi.Notifications.Add("HomeShelves_winkey", "Home Shelves can't use the keyboard shortcuts: " + problem + ".", NotificationType.Error);
         }
 
         internal void SetQuickSearchHandle(IntPtr handle) => _winKeySearch.QuickSearchHandle = handle;

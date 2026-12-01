@@ -8,6 +8,13 @@ namespace HomeShelves
 {
     // Windows refuses focus changes from background apps unless the app just sent input itself.
     // A blank keyboard event satisfies that rule; borrowing the foreground app's input queue and an Alt tap are the fallbacks.
+    internal struct KeyStroke
+    {
+        public ushort Vk;
+        public bool Up;
+        public KeyStroke(int vk, bool up) { Vk = (ushort)vk; Up = up; }
+    }
+
     internal static class Foreground
     {
         private const int VK_MENU = 0x12;
@@ -66,6 +73,19 @@ namespace HomeShelves
             if (!ok)
                 _logger.Warn("Home Shelves: Windows didn't let Playnite take focus.");
             return ok;
+        }
+
+        // Sends key presses and releases as one injected sequence, so nothing gets in between them.
+        internal static void SendKeys(params KeyStroke[] keys)
+        {
+            var inputs = new INPUT[keys.Length];
+            for (var i = 0; i < keys.Length; i++)
+            {
+                inputs[i].type = 1; // INPUT_KEYBOARD
+                inputs[i].ki.wVk = keys[i].Vk;
+                inputs[i].ki.dwFlags = keys[i].Up ? 2u : 0u; // KEYEVENTF_KEYUP
+            }
+            SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
         }
 
         private static void SendBlankInput()

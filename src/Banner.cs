@@ -124,7 +124,7 @@ namespace HomeShelves
             panel.Children.Add(_links);
             panel.Children.Add(descriptionArea);
 
-            _layout = new Grid { ClipToBounds = true, Margin = new Thickness(30, 10, 30, 4) };
+            _layout = new Grid { ClipToBounds = true, Margin = new Thickness(HomeView.PageLeft, 10, HomeView.PageLeft, 4) };
             _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             Grid.SetColumnSpan(_backdrop, 2);
@@ -430,7 +430,7 @@ namespace HomeShelves
                 var grid = new Grid();
                 grid.Children.Add(left);
                 grid.Children.Add(actions);
-                Root = new Border { Child = grid, Padding = new Thickness(30, 8, 30, 8), Background = new SolidColorBrush(BarColor()), Visibility = Visibility.Collapsed };
+                Root = new Border { Child = grid, Padding = new Thickness(HomeView.PageLeft, 8, HomeView.PageLeft, 8), Background = new SolidColorBrush(BarColor()), Visibility = Visibility.Collapsed };
             }
 
             public void Show(Game game)
