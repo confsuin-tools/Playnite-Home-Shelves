@@ -57,8 +57,8 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           {
-            echo "Download HomeShelves_${VERSION}.pext and drag it onto the Playnite window (or double-click it), then restart Playnite when prompted."
+            git log -1 --format=%b
             echo
-            git log -1 --format=%B
+            echo "Home Shelves 2.13.0 and later offer new versions in a notification when Playnite starts. To install by hand, double-click HomeShelves_${VERSION}.pext (or drag it onto the Playnite window) and restart Playnite when prompted."
           } > notes.md
           gh release create "v${VERSION}" "HomeShelves_${VERSION}.pext" --title "Home Shelves ${VERSION}" --target "$GITHUB_SHA" --notes-file notes.md

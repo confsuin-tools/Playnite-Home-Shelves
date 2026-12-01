@@ -84,6 +84,8 @@ namespace HomeShelves
                 UpdateKeyboardHook();
             }), DispatcherPriority.ApplicationIdle);
             Application.Current.Dispatcher.BeginInvoke(new Action(ReportBrokenEntries), DispatcherPriority.ApplicationIdle);
+            if (State.CheckUpdates)
+                Updater.CheckInBackground(PlayniteApi);
         }
 
         public override void OnApplicationStopped(OnApplicationStoppedEventArgs args)

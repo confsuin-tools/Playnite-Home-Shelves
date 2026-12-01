@@ -412,6 +412,13 @@ namespace HomeShelves
                 _state.Save();
             };
             checks.Children.Add(openOnStart);
+            var updates = new CheckBox { Content = Wrapped("Check for updates when Playnite starts"), IsChecked = _state.CheckUpdates, Margin = new Thickness(0, 8, 0, 0), ToolTip = "A newer Home Shelves release shows a notification; clicking it installs the update." };
+            updates.Click += (s, e) =>
+            {
+                _state.CheckUpdates = updates.IsChecked == true;
+                _state.Save();
+            };
+            checks.Children.Add(updates);
 
             var winKey = new CheckBox
             {

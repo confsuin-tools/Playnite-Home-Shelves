@@ -72,6 +72,10 @@ Windows running as administrator can't be minimized or restored by Win+D unless 
 
 Entries added by hand (not imported by a library plugin) are checked at startup: a missing program file, missing folder or uninstalled Microsoft Store app is reported in a notification, and the item gets a red **!** on its cover and a "Won't launch" note in the banner.
 
+## Updates
+
+When Playnite starts, Home Shelves checks this repository's latest release. If it's newer than the installed version, a notification offers it; clicking the notification downloads it and opens Playnite's install prompt. The check can be turned off in the settings card.
+
 ## Settings
 
 The gear at the top right opens:
@@ -84,6 +88,7 @@ The gear at the top right opens:
 - Open Playnite on Home at startup
 - Start menu typing on or off, and whether it includes Windows apps
 - The three desktop options above
+- Check for updates when Playnite starts
 
 ## Building and installing
 

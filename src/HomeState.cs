@@ -31,6 +31,7 @@ namespace HomeShelves
         public bool HomeKeyScreenOnly { get; set; }
         public bool StayBehind { get; set; }
         public bool HideTaskbarButton { get; set; }
+        public bool CheckUpdates { get; set; } = true;
         public Dictionary<string, SortMode> Sorts { get; } = new Dictionary<string, SortMode>();
         public HashSet<Guid> Hidden { get; } = new HashSet<Guid>();
 
@@ -77,6 +78,8 @@ namespace HomeShelves
                     state.HomeKey = homeKey;
                 else if (key == "homeKeyScreenOnly" && bool.TryParse(value, out var screenOnly))
                     state.HomeKeyScreenOnly = screenOnly;
+                else if (key == "checkUpdates" && bool.TryParse(value, out var checkUpdates))
+                    state.CheckUpdates = checkUpdates;
                 else if (key == "stayBehind" && bool.TryParse(value, out var stayBehind))
                     state.StayBehind = stayBehind;
                 else if (key == "hideTaskbarButton" && bool.TryParse(value, out var hideTab))
@@ -107,7 +110,8 @@ namespace HomeShelves
                 "homeKey=" + HomeKey,
                 "homeKeyScreenOnly=" + HomeKeyScreenOnly,
                 "stayBehind=" + StayBehind,
-                "hideTaskbarButton=" + HideTaskbarButton
+                "hideTaskbarButton=" + HideTaskbarButton,
+                "checkUpdates=" + CheckUpdates
             };
             if (TagId.HasValue)
                 lines.Add("tag=" + TagId.Value);
