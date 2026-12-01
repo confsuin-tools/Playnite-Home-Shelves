@@ -36,6 +36,9 @@ namespace HomeShelves
         private readonly StackPanel _tabs;
         private readonly StackPanel _layoutSwitch;
         private readonly TextBox _search;
+        private readonly SearchList _list;
+        private readonly Border _listCard;
+        private Action _appsChanged;
         private readonly TextBlock _gear;
 
         private readonly Grid _header;
@@ -78,7 +81,7 @@ namespace HomeShelves
             _tabs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             _layoutSwitch = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
             _search = new TextBox { Width = 240, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Search everything (or just start typing)" };
-            _search.TextChanged += (s, e) => Rebuild();
+            _search.TextChanged += (s, e) => OnSearchChanged();
             _gear = Glyph("", 18);
             _gear.Cursor = Cursors.Hand;
             _gear.ToolTip = "Home settings";
@@ -126,6 +129,9 @@ namespace HomeShelves
             // The settings card floats over the page, anchored under the gear.
             var host = new Grid();
             host.Children.Add(_layout);
+            _list = new SearchList(_plugin, () => _search.Text, () => { _search.Text = string.Empty; Focus(); });
+            _listCard = BuildListCard();
+            host.Children.Add(_listCard);
             host.Children.Add(_settingsPanel);
             Content = host;
 
@@ -135,6 +141,8 @@ namespace HomeShelves
                 KeepClearOfCaptionButtons();
                 if (_settingsPanel.Visibility == Visibility.Visible)
                     PlaceSettings();
+                if (_listCard.Visibility == Visibility.Visible)
+                    PlaceList();
             };
 
             PreviewKeyDown += OnPreviewKeyDown;
@@ -148,9 +156,12 @@ namespace HomeShelves
                 Focus();
                 TakePendingSearch();
                 TakePendingSelect();
+                _appsChanged = () => { if (_listCard.Visibility == Visibility.Visible) _list.Refresh(true); };
+                _plugin.WindowsApps.Changed += _appsChanged;
             };
             Unloaded += (s, e) =>
             {
+                _plugin.WindowsApps.Changed -= _appsChanged;
                 if (_plugin.CurrentHome == this)
                     _plugin.CurrentHome = null;
             };
@@ -178,9 +189,9 @@ namespace HomeShelves
         private void BuildTabs()
         {
             _tabs.Children.Clear();
-            _tabs.Children.Add(HeaderTab("All", TabTextSize, () => _state.TagId == null && _search.Text.Length == 0, () => SetTab(null)));
+            _tabs.Children.Add(HeaderTab("All", TabTextSize, () => _state.TagId == null && FilterQuery.Length == 0, () => SetTab(null)));
             foreach (var tag in OrderedTags())
-                _tabs.Children.Add(HeaderTab(tag.Name, TabTextSize, () => _state.TagId == tag.Id && _search.Text.Length == 0, () => SetTab(tag.Id)));
+                _tabs.Children.Add(HeaderTab(tag.Name, TabTextSize, () => _state.TagId == tag.Id && FilterQuery.Length == 0, () => SetTab(tag.Id)));
         }
 
         private void BuildLayoutSwitch()
@@ -371,6 +382,21 @@ namespace HomeShelves
             };
             startGroup.Children.Add(target);
 
+            var homeSearchGroup = Group();
+            homeSearchGroup.Children.Add(SettingLabel("Typing on Home shows"));
+            var homeSearch = new ComboBox();
+            homeSearch.Items.Add("A results list");
+            homeSearch.Items.Add("Filtered shelves");
+            homeSearch.Items.Add("Both");
+            homeSearch.SelectedIndex = (int)_state.HomeSearchMode;
+            homeSearch.SelectionChanged += (s, e) =>
+            {
+                _state.HomeSearchMode = (HomeSearchMode)homeSearch.SelectedIndex;
+                _state.Save();
+                OnSearchChanged();
+            };
+            homeSearchGroup.Children.Add(homeSearch);
+
             var checks = Group();
             var openOnStart = new CheckBox { Content = Wrapped("Open Playnite on Home"), IsChecked = _state.OpenOnStart, Margin = new Thickness(0, 12, 0, 0) };
             openOnStart.Click += (s, e) =>
@@ -385,10 +411,25 @@ namespace HomeShelves
                 Content = Wrapped("Typing in the Start menu searches Playnite"),
                 IsChecked = _state.WinKeySearch,
                 Margin = new Thickness(0, 8, 0, 0),
-                ToolTip = "Press Win and start typing to search Playnite instead. Hold Shift while typing to use Windows search."
+                ToolTip = "Press Win and start typing to search Playnite instead. The search's last row (or Shift+Enter) hands the text to Windows search."
             };
             winKey.Click += (s, e) => _plugin.SetWinKeySearch(winKey.IsChecked == true);
             checks.Children.Add(winKey);
+            var apps = new CheckBox
+            {
+                Content = Wrapped("Include Windows apps in the search"),
+                IsChecked = _state.SearchWindowsApps,
+                Margin = new Thickness(22, 6, 0, 0),
+                ToolTip = "The quick search also finds apps from the Start menu's app list, like File Explorer or a browser."
+            };
+            apps.Click += (s, e) =>
+            {
+                _state.SearchWindowsApps = apps.IsChecked == true;
+                _state.Save();
+                if (_state.SearchWindowsApps)
+                    _plugin.WindowsApps.Refresh();
+            };
+            checks.Children.Add(apps);
 
             var desktop = Group();
             desktop.Children.Add(SettingLabel("Playnite on the desktop"));
@@ -523,7 +564,8 @@ namespace HomeShelves
             _runBadges.Clear();
             _sections = new StackPanel { Margin = new Thickness(PageLeft, 0, PageLeft - 8, 30) }; // tiles add 8 on their right
 
-            var query = _search.Text.Trim();
+            var query = FilterQuery;
+            _builtFilter = query;
             if (query.Length > 0)
                 BuildResults(query);
             else if (_state.TagId == null)
@@ -900,7 +942,7 @@ namespace HomeShelves
             if (frame != null)
                 Highlight(frame, true);
             _banner.Show(game);
-            if (_search.Text.Trim().Length == 0 && !_page.Children.Contains(_banner.Top))
+            if (FilterQuery.Length == 0 && !_page.Children.Contains(_banner.Top))
                 _page.Children.Insert(0, _banner.Top);
             UpdateSticky();
             if (scrollTo)
@@ -929,6 +971,8 @@ namespace HomeShelves
                     PaintRunBadge(frame);
             if (_selected?.Id == gameId)
                 _banner.Show(_selected);
+            if (_listCard.Visibility == Visibility.Visible)
+                _list.Refresh(true);
         }
 
         private string ProblemOf(Game game)
@@ -995,6 +1039,13 @@ namespace HomeShelves
                 var index = e.Key - Key.D1;
                 if (index < ids.Count) SetTab(ids[index]);
                 e.Handled = true;
+                return;
+            }
+
+            if (inSearch && _listCard.Visibility == Visibility.Visible)
+            {
+                if (e.Key == Key.Escape) { _search.Text = string.Empty; Focus(); e.Handled = true; }
+                else if (_list.HandleKey(e.Key, ctrl, shift)) e.Handled = true;
                 return;
             }
 
@@ -1078,6 +1129,17 @@ namespace HomeShelves
         // Mouse back/forward buttons switch tabs.
         private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
         {
+            // A click on the page closes the result list: with only the list, the search ends too; with both,
+            // the filtered shelves stay.
+            if (_listCard.Visibility == Visibility.Visible && e.OriginalSource is DependencyObject clicked
+                && IsInside(clicked, _layout) && !IsInside(clicked, _search))
+            {
+                if (_state.HomeSearchMode == HomeSearchMode.List)
+                    _search.Text = string.Empty;
+                else
+                    _listCard.Visibility = Visibility.Collapsed;
+            }
+
             // A click on the page (not the card, its drop-downs or the gear) closes the settings card.
             if (_settingsPanel.Visibility == Visibility.Visible && e.OriginalSource is DependencyObject source
                 && IsInside(source, _layout) && !IsInside(source, _gear))
@@ -1085,6 +1147,73 @@ namespace HomeShelves
 
             if (e.ChangedButton == MouseButton.XButton1) { StepTab(-1); e.Handled = true; }
             else if (e.ChangedButton == MouseButton.XButton2) { StepTab(1); e.Handled = true; }
+        }
+
+        // ---------- search ----------
+
+        // The text the shelves are filtered by: none when typing only shows the result list.
+        private string FilterQuery => _state.HomeSearchMode == HomeSearchMode.List ? string.Empty : _search.Text.Trim();
+
+        private bool _listWasOpen;
+        private string _builtFilter = string.Empty;
+
+        private void OnSearchChanged()
+        {
+            var showList = _state.HomeSearchMode != HomeSearchMode.Shelves && _search.Text.Trim().Length > 0;
+            if (showList)
+            {
+                if (!_listWasOpen && _state.SearchWindowsApps)
+                    _plugin.WindowsApps.Refresh(); // picks up apps installed since; the list updates when it's done
+                _list.Refresh();
+                PlaceList();
+                _listCard.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                _listCard.Visibility = Visibility.Collapsed;
+            }
+            _listWasOpen = showList;
+            // With only the result list, typing leaves the page as it is.
+            if (FilterQuery != _builtFilter)
+            {
+                Rebuild();
+                BuildTabs();
+            }
+        }
+
+        // The quick search's result list, as a card dropping down from the search box.
+        private Border BuildListCard()
+        {
+            var panel = new StackPanel();
+            panel.Children.Add(_list.Caption);
+            panel.Children.Add(_list.Rows);
+            panel.Children.Add(_list.Hint);
+            var card = new Border
+            {
+                Child = panel,
+                Width = 560,
+                Padding = new Thickness(10),
+                CornerRadius = new CornerRadius(10),
+                BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Visibility = Visibility.Collapsed,
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Opacity = 0.5 }
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "PopupBackgroundBrush");
+            card.SetResourceReference(Border.BorderBrushProperty, "PopupBorderBrush");
+            WindowChrome.SetIsHitTestVisibleInChrome(card, true);
+            return card;
+        }
+
+        // Right edge lined up with the search box, just below it.
+        private void PlaceList()
+        {
+            if (!_search.IsVisible)
+                return;
+            var box = _search.TransformToAncestor(this).Transform(new Point(0, 0));
+            var right = Math.Max(8, ActualWidth - box.X - _search.ActualWidth);
+            _listCard.Margin = new Thickness(0, box.Y + _search.ActualHeight + 10, right, 0);
         }
 
         private static bool IsInside(DependencyObject node, DependencyObject ancestor)

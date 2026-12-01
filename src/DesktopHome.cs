@@ -211,12 +211,16 @@ namespace HomeShelves
 
         private void OnForegroundChanged(IntPtr hook, uint eventType, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
         {
-            try { ForegroundChanged(hwnd); }
+            try { OnForeground(hwnd); }
             catch (Exception e) { _logger.Error(e, "Home Shelves: handling a window activation failed."); }
         }
 
-        private void ForegroundChanged(IntPtr hwnd)
+        // Every change of the foreground window, for other parts of the extension.
+        public event Action<IntPtr> ForegroundChanged;
+
+        private void OnForeground(IntPtr hwnd)
         {
+            ForegroundChanged?.Invoke(hwnd);
             if (hwnd == IntPtr.Zero)
                 return;
             var previous = _lastForeground;

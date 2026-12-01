@@ -88,6 +88,22 @@ namespace HomeShelves
             SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
         }
 
+        // Types text as injected Unicode characters, whatever the keyboard layout.
+        internal static void SendText(string text)
+        {
+            var inputs = new INPUT[text.Length * 2];
+            for (var i = 0; i < text.Length; i++)
+            {
+                inputs[i * 2].type = 1;
+                inputs[i * 2].ki.wScan = text[i];
+                inputs[i * 2].ki.dwFlags = 4; // KEYEVENTF_UNICODE
+                inputs[i * 2 + 1].type = 1;
+                inputs[i * 2 + 1].ki.wScan = text[i];
+                inputs[i * 2 + 1].ki.dwFlags = 4 | 2; // KEYEVENTF_UNICODE | KEYEVENTF_KEYUP
+            }
+            SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
+        }
+
         private static void SendBlankInput()
         {
             var inputs = new INPUT[1];

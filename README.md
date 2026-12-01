@@ -19,7 +19,7 @@ Selecting a game shows a banner with its art, a Play button and its details: las
 
 For Steam games the banner uses the hero image and logo from the Steam client's local library cache, so the art matches Steam's own library. Other games use Playnite's background image, or a blurred cover. Once the banner scrolls out of view, a compact bar with the Play button stays at the top.
 
-The Play button shows **Launching…** and **Running** while a game starts and runs; pressing it while the game runs switches to the game's window.
+The Play button shows **Launching…** and **Running** while a game starts and runs; pressing it while the game runs switches to the game's window. Games and apps that were already running when Playnite started, or were started outside Playnite, show as running too: an entry counts as running when its program file is running, or, for games imported by a library, any program from the game's install folder.
 
 ## Controls
 
@@ -28,18 +28,29 @@ The Play button shows **Launching…** and **Running** while a game starts and r
 | Select | Click, or the arrow keys |
 | Play | Double-click, Enter, or the Play button |
 | Search | Start typing anywhere on Home |
-| Clear search | Esc |
+| Close the search | Esc |
 | Menu for an item | Right-click |
+
+## Searching on Home
+
+Typing on Home opens the same result list as the Start menu search (below), dropping down from the search box: games, Windows apps and the Windows search row, with the same keys. Ctrl+Enter on a game closes the list and selects the game on the page. **Typing on Home shows** can switch this to filtering the shelves themselves, or to both at once.
 
 ## Start menu typing
 
-With **Typing in the Start menu searches Playnite** turned on, pressing Win and typing a letter or number closes the Start menu and opens a Playnite search window instead, on the monitor where the Start menu opened. Hold Shift while typing to use Windows search as normal.
+With **Typing in the Start menu searches Playnite** turned on, pressing Win and typing a letter or number closes the Start menu and opens a Playnite search window instead, on the monitor where the Start menu opened.
+
+Besides the Playnite library, the search finds the apps in Windows' own app list (the Start menu's "All apps": File Explorer, browsers, Store apps and so on), with their own icons. Apps are matched by name and by program file name, so "cmd" finds Command Prompt. An app that's also in Playnite appears once, as the Playnite entry; on equally good matches Playnite entries come first, and apps opened often rise. **Include Windows apps in the search** turns this off.
+
+The last row hands the typed text to Windows search, for files, settings and web results. Typing then stays in Windows search until the Start menu closes.
 
 | Action | Input |
 |---|---|
 | Move through results | Up / Down |
-| Play | Enter or double-click |
-| Show in Home | Ctrl+Enter |
+| Play or open | Enter or double-click |
+| Show a game in Home | Ctrl+Enter |
+| Open an app's file location | Ctrl+Enter |
+| Run an app as administrator | Ctrl+Shift+Enter |
+| Search Windows instead | Shift+Enter, or the last row |
 | Delete the last word | Ctrl+Backspace |
 | Close | Esc, Win, Alt+Tab, or click outside the window |
 
@@ -69,8 +80,9 @@ The gear at the top right opens:
 - What Recently played shows: everything, or only the first tag
 - After how many days unused items move to Rarely used (or never)
 - Where Start menu typing goes: the search window or Home
+- What typing on Home shows: a results list, filtered shelves, or both
 - Open Playnite on Home at startup
-- Start menu typing on or off
+- Start menu typing on or off, and whether it includes Windows apps
 - The three desktop options above
 
 ## Building and installing

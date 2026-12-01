@@ -10,6 +10,7 @@ namespace HomeShelves
     internal enum SortMode { Name, RecentlyPlayed, Playtime, RecentlyAdded, InstallSize }
     internal enum RecentScope { Everything, MainTag }
     internal enum WinKeyTarget { QuickSearch, Home }
+    internal enum HomeSearchMode { List, Shelves, Both }
 
     // Home page settings and per-section choices, kept between visits and restarts.
     internal class HomeState
@@ -24,7 +25,9 @@ namespace HomeShelves
         public bool OpenOnStart { get; set; } = true;
         public bool WinKeySearch { get; set; } = true;
         public WinKeyTarget WinKeyTarget { get; set; } = WinKeyTarget.QuickSearch;
+        public HomeSearchMode HomeSearchMode { get; set; } = HomeSearchMode.List;
         public bool HomeKey { get; set; }
+        public bool SearchWindowsApps { get; set; } = true;
         public bool HomeKeyScreenOnly { get; set; }
         public bool StayBehind { get; set; }
         public bool HideTaskbarButton { get; set; }
@@ -66,6 +69,10 @@ namespace HomeShelves
                     state.WinKeySearch = winKey;
                 else if (key == "winKeyTarget" && Enum.TryParse(value, out WinKeyTarget target))
                     state.WinKeyTarget = target;
+                else if (key == "homeSearch" && Enum.TryParse(value, out HomeSearchMode homeSearch))
+                    state.HomeSearchMode = homeSearch;
+                else if (key == "searchWindowsApps" && bool.TryParse(value, out var searchApps))
+                    state.SearchWindowsApps = searchApps;
                 else if (key == "homeKey" && bool.TryParse(value, out var homeKey))
                     state.HomeKey = homeKey;
                 else if (key == "homeKeyScreenOnly" && bool.TryParse(value, out var screenOnly))
@@ -95,6 +102,8 @@ namespace HomeShelves
                 "openOnStart=" + OpenOnStart,
                 "winKeySearch=" + WinKeySearch,
                 "winKeyTarget=" + WinKeyTarget,
+                "homeSearch=" + HomeSearchMode,
+                "searchWindowsApps=" + SearchWindowsApps,
                 "homeKey=" + HomeKey,
                 "homeKeyScreenOnly=" + HomeKeyScreenOnly,
                 "stayBehind=" + StayBehind,

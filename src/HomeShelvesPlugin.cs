@@ -27,7 +27,11 @@ namespace HomeShelves
             public RunState State;
             public DateTime Since;
             public int ProcessId;
+            public bool External;     // found running by the process check, not started through Playnite
+            public int FoundProcessId; // the entry's own process, as last seen by the process check
         }
+
+        private ProcessWatch _processWatch;
         private QuickSearchWindow _quickSearch;
         private string _pendingSearch;
 
@@ -49,9 +53,11 @@ namespace HomeShelves
             };
             _winKeySearch = new WinKeySearch(this);
             _desktop = new DesktopHome(State);
+            WindowsApps = new WindowsApps(GetPluginUserDataPath());
         }
 
         private readonly DesktopHome _desktop;
+        internal readonly WindowsApps WindowsApps;
 
         public override IEnumerable<SidebarItem> GetSidebarItems()
         {
@@ -65,6 +71,16 @@ namespace HomeShelves
             Application.Current.Dispatcher.BeginInvoke(new Action(() =>
             {
                 _desktop.Start();
+                _desktop.ForegroundChanged += hwnd =>
+                {
+                    // Windows search was handed some text: Start menu typing goes to Windows again once Start closes.
+                    if (_winKeySearch.WindowsSearchActive && !WinKeySearch.IsStartWindow(hwnd))
+                        _winKeySearch.WindowsSearchActive = false;
+                };
+                _processWatch = new ProcessWatch(PlayniteApi, OnProcessesFound);
+                _processWatch.Start();
+                if (State.SearchWindowsApps)
+                    WindowsApps.Refresh();
                 UpdateKeyboardHook();
             }), DispatcherPriority.ApplicationIdle);
             Application.Current.Dispatcher.BeginInvoke(new Action(ReportBrokenEntries), DispatcherPriority.ApplicationIdle);
@@ -74,6 +90,7 @@ namespace HomeShelves
         {
             _winKeySearch.Dispose();
             _desktop.Stop();
+            _processWatch?.Stop();
         }
 
         // ---------- running state ----------
@@ -93,6 +110,33 @@ namespace HomeShelves
                 CurrentHome?.RunStateChanged(game.Id);
                 _quickSearch?.RunStateChanged();
             }));
+        }
+
+        // Entries running without Playnite knowing show as running too, and stop showing once their process is gone.
+        private void OnProcessesFound(Dictionary<Guid, int> found)
+        {
+            var changed = new List<Guid>();
+            foreach (var hit in found)
+            {
+                if (_running.TryGetValue(hit.Key, out var entry))
+                {
+                    entry.FoundProcessId = hit.Value;
+                    if (entry.External)
+                        entry.ProcessId = hit.Value;
+                    continue;
+                }
+                _running[hit.Key] = new RunEntry { State = RunState.Running, Since = DateTime.Now, ProcessId = hit.Value, FoundProcessId = hit.Value, External = true };
+                changed.Add(hit.Key);
+            }
+            foreach (var gone in _running.Where(r => r.Value.External && !found.ContainsKey(r.Key)).Select(r => r.Key).ToList())
+            {
+                _running.Remove(gone);
+                changed.Add(gone);
+            }
+            foreach (var id in changed)
+                CurrentHome?.RunStateChanged(id);
+            if (changed.Count > 0)
+                _quickSearch?.RunStateChanged();
         }
 
         // A launch that never reports back as started is treated as over after a while.
@@ -126,19 +170,26 @@ namespace HomeShelves
         // Best effort: brings the started process's window forward. Launcher-started games may have no window of their own.
         private void SwitchToRunning(Guid gameId)
         {
-            if (!_running.TryGetValue(gameId, out var entry) || entry.ProcessId <= 0)
+            if (!_running.TryGetValue(gameId, out var entry))
                 return;
-            try
+            // The process Playnite started may be a launcher without a window; the one found running is the program itself.
+            foreach (var id in new[] { entry.ProcessId, entry.FoundProcessId }.Where(i => i > 0).Distinct())
             {
-                using (var process = Process.GetProcessById(entry.ProcessId))
+                try
                 {
-                    if (process.MainWindowHandle != IntPtr.Zero)
-                        Foreground.Bring(process.MainWindowHandle);
+                    using (var process = Process.GetProcessById(id))
+                    {
+                        if (process.MainWindowHandle != IntPtr.Zero)
+                        {
+                            Foreground.Bring(process.MainWindowHandle);
+                            return;
+                        }
+                    }
                 }
-            }
-            catch (ArgumentException)
-            {
-                // The process has already exited.
+                catch (ArgumentException)
+                {
+                    // The process has already exited.
+                }
             }
         }
 
@@ -213,9 +264,33 @@ namespace HomeShelves
                 PlayniteApi.Notifications.Add("HomeShelves_winkey", "Home Shelves can't use the keyboard shortcuts: " + problem + ".", NotificationType.Error);
         }
 
+        // Hands the text to Windows' own search: opens Start and types it there once Start is in front.
+        internal void SearchWindows(string text)
+        {
+            Foreground.SendKeys(new KeyStroke(0x5B, false), new KeyStroke(0x5B, true)); // Win, injected, so the hook leaves it alone
+            var waited = 0;
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            timer.Tick += (s, e) =>
+            {
+                waited += 50;
+                if (WinKeySearch.StartMenuInFront())
+                {
+                    timer.Stop();
+                    _winKeySearch.WindowsSearchActive = true; // further typing stays in Windows search
+                    Foreground.SendText(text);
+                }
+                else if (waited >= 2000)
+                {
+                    timer.Stop();
+                    LogManager.GetLogger().Warn("Home Shelves: the Start menu didn't open, so the search text wasn't passed on.");
+                }
+            };
+            timer.Start();
+        }
+
         internal void SetQuickSearchHandle(IntPtr handle) => _winKeySearch.QuickSearchHandle = handle;
         internal void QuickSearchType(string text) => _quickSearch?.Append(text);
-        internal void QuickSearchKey(System.Windows.Input.Key key, bool ctrl) => _quickSearch?.TypeKey(key, ctrl);
+        internal void QuickSearchKey(System.Windows.Input.Key key, bool ctrl, bool shift) => _quickSearch?.TypeKey(key, ctrl, shift);
         internal void CloseQuickSearch() => _quickSearch?.Hide();
 
         // Called with the first key typed into the Start menu, then with each key typed while focus moves over.
@@ -227,6 +302,8 @@ namespace HomeShelves
                     _quickSearch = new QuickSearchWindow(this);
                 if (first)
                 {
+                    if (State.SearchWindowsApps)
+                        WindowsApps.Refresh(); // picks up apps installed since; the results update when it's done
                     if (!_quickSearch.Open(text, startWindow))
                         WarnFocus();
                 }

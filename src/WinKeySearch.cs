@@ -10,7 +10,7 @@ using System.Windows;
 namespace HomeShelves
 {
     // Lets Win work as normal, but once you start typing while the Start menu is open, it closes Start,
-    // brings Playnite forward on Home and types into Home's search instead. Holding Shift keeps Windows search.
+    // brings Playnite forward on Home and types into Home's search instead. Ctrl, Alt and Win keep their usual shortcuts.
     internal class WinKeySearch : IDisposable
     {
         // Start menu processes on Windows 10/11. If neither runs, typing can't be redirected and the user is told.
@@ -41,6 +41,8 @@ namespace HomeShelves
         // Which features use the hook: Start menu typing, and Win+D showing Playnite.
         internal volatile bool SearchEnabled;
         internal volatile bool HomeKeyEnabled;
+        // Set after handing text to Windows search, until the Start menu closes.
+        internal volatile bool WindowsSearchActive;
         private bool _homeKeyHeld;
         private int _winHeld;            // the Win key physically held, or 0
         private bool _winReleasedEarly;  // Win already released for Windows while still physically held
@@ -194,6 +196,9 @@ namespace HomeShelves
             {
                 if (down)
                 {
+                    // A fresh press of Win, with the Start menu closed, starts over: typing goes to Playnite again.
+                    if (_winHeld == 0 && WindowsSearchActive && !StartMenuInFront())
+                        WindowsSearchActive = false;
                     if (_winHeld == 0)
                         _winHeld = vk;
                     return _winReleasedEarly; // repeats of a held key mustn't press it again for Windows
@@ -280,7 +285,8 @@ namespace HomeShelves
                 case VK_DOWN: key = System.Windows.Input.Key.Down; break;
                 default: return false;
             }
-            Application.Current.Dispatcher.BeginInvoke(new Action(() => _plugin.QuickSearchKey(key, ctrl)));
+            var shift = IsDown(VK_SHIFT);
+            Application.Current.Dispatcher.BeginInvoke(new Action(() => _plugin.QuickSearchKey(key, ctrl, shift)));
             return true;
         }
 
@@ -306,8 +312,13 @@ namespace HomeShelves
             }
 
             if (!StartProcesses.Contains(foreground, StringComparer.OrdinalIgnoreCase))
+            {
+                WindowsSearchActive = false; // the Start menu has closed
                 return false;
-            if (IsDown(VK_SHIFT) || IsDown(VK_CONTROL) || IsDown(VK_MENU) || IsDown(VK_LWIN) || IsDown(VK_RWIN))
+            }
+            if (WindowsSearchActive)
+                return false;
+            if (IsDown(VK_CONTROL) || IsDown(VK_MENU) || IsDown(VK_LWIN) || IsDown(VK_RWIN))
                 return false;
 
             _redirectingUntil = DateTime.Now + RedirectWindow;
@@ -332,6 +343,15 @@ namespace HomeShelves
             if (vk >= 0x30 && vk <= 0x39) return (char)vk;                         // 0-9
             if (vk >= 0x60 && vk <= 0x69) return (char)('0' + (vk - 0x60));        // numpad 0-9
             return null;
+        }
+
+        public static bool StartMenuInFront() => IsStartWindow(GetForegroundWindow());
+
+        public static bool IsStartWindow(IntPtr hwnd)
+        {
+            GetWindowThreadProcessId(hwnd, out var pid);
+            try { return StartProcesses.Contains(Process.GetProcessById((int)pid).ProcessName, StringComparer.OrdinalIgnoreCase); }
+            catch (ArgumentException) { return false; }
         }
 
         private string ForegroundProcess(out uint processId)
