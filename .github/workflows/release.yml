@@ -1,0 +1,64 @@
+name: Release
+
+# Publishes a release whenever the version in extension.yaml is one that hasn't been released yet.
+on:
+  push:
+    branches: [main]
+    paths:
+      - extension.yaml
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(sed -n 's/^Version:[[:space:]]*//p' extension.yaml | tr -d '\r[:space:]')
+          if [ -z "$version" ]; then echo "::error::No Version line in extension.yaml"; exit 1; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check for an existing release
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.version.outputs.version }}" > /dev/null 2>&1; then
+            echo "Release v${{ steps.version.outputs.version }} already exists; nothing to do."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-dotnet@v4
+        if: steps.existing.outputs.exists == 'false'
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build
+        if: steps.existing.outputs.exists == 'false'
+        run: dotnet build src -c Release
+
+      - name: Package
+        if: steps.existing.outputs.exists == 'false'
+        run: zip "HomeShelves_${{ steps.version.outputs.version }}.pext" extension.yaml HomeShelves.dll
+
+      - name: Publish
+        if: steps.existing.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          {
+            echo "Download HomeShelves_${VERSION}.pext and drag it onto the Playnite window (or double-click it), then restart Playnite when prompted."
+            echo
+            git log -1 --format=%B
+          } > notes.md
+          gh release create "v${VERSION}" "HomeShelves_${VERSION}.pext" --title "Home Shelves ${VERSION}" --target "$GITHUB_SHA" --notes-file notes.md

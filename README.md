@@ -83,4 +83,4 @@ dotnet build src -c Release
 
 The DLL is written next to `extension.yaml`. Copy the folder (with `extension.yaml` and `HomeShelves.dll`) to `%APPDATA%\Playnite\Extensions\HomeShelves` while Playnite is closed, then start Playnite. Playnite locks the DLL while running, so close it before replacing the file.
 
-The version is set in `extension.yaml` only; the build reads it from there.
+The version is set in `extension.yaml` only; the build reads it from there. Pushing a new version to `main` publishes a release with the packaged `.pext` automatically.
