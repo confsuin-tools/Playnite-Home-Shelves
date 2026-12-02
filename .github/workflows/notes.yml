@@ -1,0 +1,36 @@
+name: Release notes
+
+# Rewrites a published release's notes from release-notes/vX.Y.Z.md when that file is added or changed on main.
+
+on:
+  push:
+    branches: [main]
+    paths: ['release-notes/**']
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in release-notes/v*.md; do
+            TAG=$(basename "$file" .md)
+            VERSION=${TAG#v}
+            {
+              cat "$file"
+              echo
+              if [ "$(printf '%s\n' 2.13.0 "$VERSION" | sort -V | head -1)" = "2.13.0" ]; then
+                echo "Home Shelves 2.13.0 and later offer new versions in a notification when Playnite starts. To install by hand, double-click HomeShelves_${VERSION}.pext (or drag it onto the Playnite window) and restart Playnite when prompted."
+              else
+                echo "To install, double-click HomeShelves_${VERSION}.pext (or drag it onto the Playnite window) and restart Playnite when prompted."
+              fi
+            } > notes.md
+            gh release edit "$TAG" --notes-file notes.md
+          done
