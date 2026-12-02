@@ -60,7 +60,7 @@ namespace HomeShelves
             var sinceOpen = DateTime.Now - _openedAt;
             if (sinceOpen < TimeSpan.FromSeconds(1))
             {
-                Playnite.SDK.LogManager.GetLogger().Info($"Home Shelves: quick search lost focus {sinceOpen.TotalMilliseconds:0} ms after opening; taking it back.");
+                Playnite.SDK.LogManager.GetLogger().Info($"Home Shelves: quick search lost focus to {HomeShelves.Foreground.ForegroundDescription()} {sinceOpen.TotalMilliseconds:0} ms after opening; taking it back.");
                 Dispatcher.BeginInvoke(new Action(() => { if (IsVisible) HomeShelves.Foreground.Bring(this); }));
                 return;
             }

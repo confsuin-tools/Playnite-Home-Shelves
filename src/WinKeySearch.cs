@@ -332,7 +332,7 @@ namespace HomeShelves
             Application.Current.Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (first)
-                    PressEscape();
+                    CloseStart();
                 _plugin.StartMenuTyping(ch.ToString(), first, startWindow);
             }));
         }
@@ -366,6 +366,25 @@ namespace HomeShelves
         }
 
         private static bool IsDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
+
+        // The taskbar message closes Start (and Windows Search in front of it) in ~20 ms, against ~190 ms for Escape, as
+        // long as nothing has been typed into the search yet; the quick search opens once Start is gone. Escape is the
+        // fallback, for when the message leaves Start open.
+        private static void CloseStart()
+        {
+            if (!StartMenuInFront())
+                return;
+            Foreground.StartMenuMessage();
+            var watch = Stopwatch.StartNew();
+            while (watch.ElapsedMilliseconds < 100)
+            {
+                if (!StartMenuInFront())
+                    return;
+                Thread.Sleep(5);
+            }
+            LogManager.GetLogger().Warn("Home Shelves: Start didn't close through the taskbar, so the Escape fallback closed it.");
+            PressEscape();
+        }
 
         private static void PressEscape()
         {

@@ -19,7 +19,7 @@ Selecting a game shows a banner with its art, a Play button and its details: las
 
 For Steam games the banner uses the hero image and logo from the Steam client's local library cache, so the art matches Steam's own library. Other games use Playnite's background image, or a blurred cover. Once the banner scrolls out of view, a compact bar with the Play button stays at the top.
 
-The Play button shows **Launching…** and **Running** while a game starts and runs; pressing it while the game runs switches to the game's window. Games and apps that were already running when Playnite started, or were started outside Playnite, show as running too: an entry counts as running when its program file is running, or, for games imported by a library, any program from the game's install folder.
+The Play button shows **Launching…** and **Running** while a game starts and runs; pressing it while the game runs switches to the game's window, restoring it if it's minimized. If it has no window open, like Steam in the tray, it's launched again, which makes most such programs show their window. Games and apps that were already running when Playnite started, or were started outside Playnite, show as running too: an entry counts as running when its program file is running, or, for games imported by a library, any program from the game's install folder.
 
 ## Controls
 

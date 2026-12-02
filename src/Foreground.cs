@@ -71,7 +71,7 @@ namespace HomeShelves
                 window.Topmost = topmost;
             }
             if (!ok)
-                _logger.Warn("Home Shelves: Windows didn't let Playnite take focus.");
+                _logger.Warn("Home Shelves: Windows didn't let Playnite take focus from " + ForegroundDescription() + ".");
             return ok;
         }
 
@@ -136,6 +136,45 @@ namespace HomeShelves
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
         [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
         [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+        // True while Shift, Ctrl or Alt is physically held.
+        public static bool ModifierHeld() =>
+            (GetAsyncKeyState(0x10) & 0x8000) != 0 || (GetAsyncKeyState(0x11) & 0x8000) != 0 || (GetAsyncKeyState(0x12) & 0x8000) != 0;
+
+        // Un-minimizes a window; SetForegroundWindow alone leaves a minimized window on the taskbar.
+        public static void Restore(IntPtr handle)
+        {
+            if (IsIconic(handle))
+                ShowWindow(handle, 9); // SW_RESTORE
+        }
+
+        // WM_SYSCOMMAND SC_TASKLIST, sent to the taskbar. Documented as "Activates the Start menu"; measured on Windows 11:
+        // opens a closed Start (~20 ms) and closes an open one (~20 ms), except once something is typed into its search.
+        public static void StartMenuMessage()
+        {
+            var taskbar = FindWindow("Shell_TrayWnd", null);
+            if (taskbar != IntPtr.Zero)
+                PostMessage(taskbar, 0x0112, new IntPtr(0xF130), IntPtr.Zero);
+        }
+
+        // "process (window class)" of the foreground window, for log lines.
+        public static string ForegroundDescription()
+        {
+            var handle = GetForegroundWindow();
+            GetWindowThreadProcessId(handle, out var pid);
+            string name;
+            try { name = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; }
+            catch (ArgumentException) { name = "?"; }
+            var cls = new System.Text.StringBuilder(256);
+            GetClassName(handle, cls, cls.Capacity);
+            return name + " (" + cls + ")";
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder name, int max);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string className, string windowName);
+        [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
         [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);

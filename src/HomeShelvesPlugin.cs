@@ -160,8 +160,12 @@ namespace HomeShelves
                 case RunState.Launching:
                     return;
                 case RunState.Running:
-                    SwitchToRunning(game.Id);
-                    return;
+                    if (SwitchToRunning(game.Id))
+                        return;
+                    // Running with every window hidden, like Steam in the tray. Launching it again makes most such
+                    // programs show their window; Playnite itself ignores the start of a game it's already tracking.
+                    LogManager.GetLogger().Info("Home Shelves: " + game.Name + " is running without a window, so it's launched again.");
+                    break;
             }
             if (game.IsInstalled)
                 PlayniteApi.StartGame(game.Id);
@@ -170,10 +174,11 @@ namespace HomeShelves
         }
 
         // Best effort: brings the started process's window forward. Launcher-started games may have no window of their own.
-        private void SwitchToRunning(Guid gameId)
+        // Returns false when none of the entry's processes has a window to bring forward.
+        private bool SwitchToRunning(Guid gameId)
         {
             if (!_running.TryGetValue(gameId, out var entry))
-                return;
+                return false;
             // The process Playnite started may be a launcher without a window; the one found running is the program itself.
             foreach (var id in new[] { entry.ProcessId, entry.FoundProcessId }.Where(i => i > 0).Distinct())
             {
@@ -183,8 +188,9 @@ namespace HomeShelves
                     {
                         if (process.MainWindowHandle != IntPtr.Zero)
                         {
+                            Foreground.Restore(process.MainWindowHandle);
                             Foreground.Bring(process.MainWindowHandle);
-                            return;
+                            return true;
                         }
                     }
                 }
@@ -193,6 +199,7 @@ namespace HomeShelves
                     // The process has already exited.
                 }
             }
+            return false;
         }
 
         internal void ShowDetails(Game game)
@@ -269,19 +276,31 @@ namespace HomeShelves
         // Hands the text to Windows' own search: opens Start and types it there once Start is in front.
         internal void SearchWindows(string text)
         {
-            Foreground.SendKeys(new KeyStroke(0x5B, false), new KeyStroke(0x5B, true)); // Win, injected, so the hook leaves it alone
+            // Opens Start by asking the taskbar for it (WM_SYSCOMMAND SC_TASKLIST), which no held key can interfere with.
+            // If Start isn't in front shortly after, it falls back to pressing Win, once Shift, Ctrl and Alt are released
+            // (Win pressed together with Shift doesn't bring Start up).
+            Foreground.StartMenuMessage();
             var waited = 0;
-            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            var winSent = false;
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
             timer.Tick += (s, e) =>
             {
-                waited += 50;
+                waited += 30;
                 if (WinKeySearch.StartMenuInFront())
                 {
                     timer.Stop();
+                    if (winSent)
+                        LogManager.GetLogger().Warn("Home Shelves: Start didn't open through the taskbar, so the Win key fallback opened it.");
                     _winKeySearch.WindowsSearchActive = true; // further typing stays in Windows search
                     Foreground.SendText(text);
                 }
-                else if (waited >= 2000)
+                else if (!winSent && waited >= 600 && (!Foreground.ModifierHeld() || waited >= 1500))
+                {
+                    Foreground.SendKeys(new KeyStroke(0x5B, false), new KeyStroke(0x5B, true)); // Win, injected, so the hook leaves it alone
+                    winSent = true;
+                    waited = 0;
+                }
+                else if (winSent && waited >= 2000)
                 {
                     timer.Stop();
                     LogManager.GetLogger().Warn("Home Shelves: the Start menu didn't open, so the search text wasn't passed on.");
