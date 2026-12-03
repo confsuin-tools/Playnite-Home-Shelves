@@ -15,7 +15,7 @@ Requires Playnite 10 on Windows 10 or 11.
 
 ## The banner
 
-Selecting a game shows a banner with its art, a Play button and its details: last played, playtime, install size, genres, developer, release date, library, completion status, scores, features, description and links.
+Selecting a game shows a banner with its art, a Play button, a favorite star, and its details: last played, playtime, install size, genres, developer, release date, library, completion status, scores, features, description and links. Steam games also get an **Open in Steam** button, which opens the game's page in the Steam library. Steam and Epic store links open in the Steam and Epic apps when those are installed. Playnite's own details view for a game is in the tile's right-click menu.
 
 For Steam games the banner uses the hero image and logo from the Steam client's local library cache, so the art matches Steam's own library. Other games use Playnite's background image, or a blurred cover. Once the banner scrolls out of view, a compact bar with the Play button stays at the top.
 

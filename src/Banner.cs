@@ -43,12 +43,14 @@ namespace HomeShelves
         private readonly StackPanel _links;
         private readonly TextBlock _description;
         private readonly Button _favorite;
+        private readonly Button _launcher;
+        private Launchers.Page _launcherPage;
 
         public FrameworkElement Top { get; }
         public InfoBar Sticky { get; }
 
         public Banner(Func<string, int, BitmapImage> loadDatabaseImage, Func<string, int, BitmapImage> loadFile,
-                      Action play, Action details, Action favorite, Func<Guid, RunState> runState, Func<Game, string> problem)
+                      Action play, Action favorite, Func<Guid, RunState> runState, Func<Game, string> problem)
         {
             _loadDatabaseImage = loadDatabaseImage;
             _loadFile = loadFile;
@@ -91,11 +93,14 @@ namespace HomeShelves
             var playButton = PlayButton(_playText, false, play);
             _playButton = playButton;
             _problem = new TextBlock { FontSize = 13, Margin = new Thickness(0, 10, 0, 0), TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x6B)) };
-            _favorite = SideButton(string.Empty, favorite);
+            // Playnite's own page for the game stays a right-click away on the tile (Details).
+            _favorite = StarButton(favorite);
             var actions = new StackPanel { Orientation = Orientation.Horizontal };
             actions.Children.Add(playButton);
-            actions.Children.Add(SideButton("Details", details));
+            // The star comes before "Open in …", which only some games have, so it stays in the same place on every game.
             actions.Children.Add(_favorite);
+            _launcher = SideButton(string.Empty, OpenLauncher);
+            actions.Children.Add(_launcher);
 
             _stats = new WrapPanel { Margin = new Thickness(0, 18, 0, 0) };
             _meta = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
@@ -136,7 +141,7 @@ namespace HomeShelves
             _layout.Children.Add(panel);
             Top = _layout;
 
-            Sticky = new InfoBar(play, details, favorite, runState);
+            Sticky = new InfoBar(play, favorite, runState);
         }
 
         // Shows the whole hero at its own proportions: about 55% of the width, no taller than 40% of the page,
@@ -160,7 +165,10 @@ namespace HomeShelves
             var problem = _problemOf(game);
             _problem.Text = problem == null ? string.Empty : "Won't launch: " + problem;
             _problem.Visibility = problem == null ? Visibility.Collapsed : Visibility.Visible;
-            _favorite.Content = game.Favorite ? "★ Favorite" : "☆ Favorite";
+            PaintStar(_favorite, game.Favorite);
+            _launcherPage = Launchers.LibraryPage(game);
+            _launcher.Content = _launcherPage == null ? null : "Open in " + _launcherPage.Launcher;
+            _launcher.Visibility = _launcherPage == null ? Visibility.Collapsed : Visibility.Visible;
 
             _stats.Children.Clear();
             foreach (var stat in Stats(game))
@@ -296,6 +304,14 @@ namespace HomeShelves
             return links.OrderBy(Rank).Take(4).ToList();
         }
 
+        private void OpenLauncher()
+        {
+            if (_launcherPage == null)
+                return;
+            try { System.Diagnostics.Process.Start(_launcherPage.Uri); }
+            catch (Exception ex) { Playnite.SDK.LogManager.GetLogger().Warn(ex, "Home Shelves: couldn't open " + _launcherPage.Uri); }
+        }
+
         private static FrameworkElement LinkButton(Link link)
         {
             var text = new TextBlock { Text = link.Name, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
@@ -309,7 +325,7 @@ namespace HomeShelves
             content.MouseLeave += (s, e) => Paint("TextBrushDarker");
             content.MouseLeftButtonUp += (s, e) =>
             {
-                try { System.Diagnostics.Process.Start(link.Url); }
+                try { System.Diagnostics.Process.Start(Launchers.LaunchUrl(link.Url)); }
                 catch (Exception ex) { Playnite.SDK.LogManager.GetLogger().Warn(ex, "Home Shelves: couldn't open " + link.Url); }
             };
             return content;
@@ -389,9 +405,33 @@ namespace HomeShelves
             return button;
         }
 
+        // Favorite as a square star button, gold when the game is a favorite.
+        internal static Button StarButton(Action onClick)
+        {
+            var button = SideButton(string.Empty, onClick);
+            button.MinWidth = 0;
+            button.Padding = new Thickness(0);
+            button.FontSize = 18;
+            button.SetBinding(FrameworkElement.WidthProperty, new System.Windows.Data.Binding("ActualHeight") { RelativeSource = System.Windows.Data.RelativeSource.Self });
+            return button;
+        }
+
+        internal static readonly Brush Gold = new SolidColorBrush(Color.FromRgb(0xF5, 0xC5, 0x18));
+
+        internal static void PaintStar(Button star, bool favorite)
+        {
+            star.Content = favorite ? "\u2605" : "\u2606";
+            star.ToolTip = favorite ? "Remove from favorites" : "Add to favorites";
+            if (favorite)
+                star.Foreground = Gold;
+            else
+                star.ClearValue(Control.ForegroundProperty);
+        }
+
         internal static Button SideButton(string text, Action onClick)
         {
-            var button = new Button { Content = text, MinWidth = 100, Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(14, 6, 14, 6), Focusable = false, VerticalAlignment = VerticalAlignment.Center };
+            // As tall as the Play button beside it, so the row reads as one bar.
+            var button = new Button { Content = text, MinWidth = 100, Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(14, 6, 14, 6), Focusable = false, VerticalAlignment = VerticalAlignment.Stretch };
             button.Click += (s, e) => onClick();
             return button;
         }
@@ -409,14 +449,14 @@ namespace HomeShelves
             private readonly Func<Guid, RunState> _runState;
             private readonly Border _playButton;
 
-            public InfoBar(Action play, Action details, Action favorite, Func<Guid, RunState> runState)
+            public InfoBar(Action play, Action favorite, Func<Guid, RunState> runState)
             {
                 _runState = runState;
                 _playText = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
                 _name = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 24, 0), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 420 };
                 _name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
                 _stats = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24, 0, 0, 0) };
-                _favorite = SideButton(string.Empty, favorite);
+                _favorite = StarButton(favorite);
 
                 var left = new StackPanel { Orientation = Orientation.Horizontal };
                 left.Children.Add(_name);
@@ -424,7 +464,6 @@ namespace HomeShelves
                 left.Children.Add(_playButton);
                 left.Children.Add(_stats);
                 var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-                actions.Children.Add(SideButton("Details", details));
                 actions.Children.Add(_favorite);
 
                 var grid = new Grid();
@@ -437,7 +476,7 @@ namespace HomeShelves
             {
                 _name.Text = game.Name;
                 PaintPlay(_playButton, _playText, game, _runState(game.Id));
-                _favorite.Content = game.Favorite ? "★ Favorite" : "☆ Favorite";
+                PaintStar(_favorite, game.Favorite);
                 _stats.Children.Clear();
                 foreach (var stat in Stats(game))
                     _stats.Children.Add(Stat(stat.Key, stat.Value));

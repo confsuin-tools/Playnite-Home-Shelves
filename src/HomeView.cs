@@ -131,7 +131,7 @@ namespace HomeShelves
             WindowChrome.SetIsHitTestVisibleInChrome(_tabs, true);
             WindowChrome.SetIsHitTestVisibleInChrome(right, true);
 
-            _banner = new Banner(LoadImage, LoadFile, () => Launch(_selected), () => ShowDetails(_selected), () => ToggleFavorite(_selected),
+            _banner = new Banner(LoadImage, LoadFile, () => Launch(_selected), () => ToggleFavorite(_selected),
                                  id => _plugin.RunStateOf(id), ProblemOf);
             _settingsPanel = BuildSettings();
             _page = new StackPanel();
@@ -445,7 +445,7 @@ namespace HomeShelves
                 _state.Save();
             };
             checks.Children.Add(openOnStart);
-            var updates = new CheckBox { Content = Wrapped("Check for updates when Playnite starts"), IsChecked = _state.CheckUpdates, Margin = new Thickness(0, 8, 0, 0), ToolTip = "A newer Home Shelves release shows a notification; clicking it installs the update." };
+            var updates = new CheckBox { Content = Wrapped("Check for updates when Playnite starts"), IsChecked = _state.CheckUpdates, Margin = new Thickness(0, 8, 0, 0), ToolTip = "A newer Home Shelves release shows a notification and a download icon on Home; either one shows what's new, with the option to install." };
             updates.Click += (s, e) =>
             {
                 _state.CheckUpdates = updates.IsChecked == true;
@@ -863,7 +863,7 @@ namespace HomeShelves
             if (game.Favorite)
             {
                 var star = new TextBlock { Text = "", FontFamily = new FontFamily(IconFont), FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                star.SetResourceReference(TextBlock.ForegroundProperty, "GlyphBrush");
+                star.Foreground = Banner.Gold; // matches the banner's favorite star
                 content.Children.Add(new Border
                 {
                     Child = star,
