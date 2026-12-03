@@ -23,6 +23,11 @@ jobs:
           for file in release-notes/v*.md; do
             TAG=$(basename "$file" .md)
             VERSION=${TAG#v}
+            # A release pushed together with its notes file doesn't exist yet; the Release workflow writes its notes.
+            if ! gh release view "$TAG" > /dev/null 2>&1; then
+              echo "$TAG has no release yet, skipped."
+              continue
+            fi
             {
               cat "$file"
               echo
