@@ -56,7 +56,7 @@ The last row hands the typed text to Windows search, for files, settings and web
 
 Windows doesn't always let an app take keyboard focus from the app in front (a fullscreen game, for example). When that happens, the search window still receives what you type, and the keys don't reach the app behind it.
 
-The **Start menu typing opens** setting can send typing to Home's search instead of the search window. The search window opens in the middle of the screen by default; it can also open where the Start menu was, at the top, or at the bottom just above the taskbar.
+The **Start menu typing opens** setting can send typing to Home's search instead of the search window. The search window opens in the upper middle of the screen by default. Its height is picked on a small picture of the screen: at the top, upper middle, middle, lower middle, or at the bottom just above the taskbar. It lines up with the Start menu, so a left-aligned taskbar puts it on the left.
 
 ## Playnite on the desktop
 
@@ -84,7 +84,7 @@ The gear at the top right opens:
 - What Recently played shows: everything, or only the first tag
 - After how many days unused items move to Rarely used (or never)
 - Where Start menu typing goes: the search window or Home
-- Where the search window opens: where the Start menu was, at the top, in the middle, or at the bottom
+- Where the search window opens, picked on a picture of the screen
 - What typing on Home shows: a results list, filtered shelves, or both
 - Open Playnite on Home at startup
 - Start menu typing on or off, and whether it includes Windows apps

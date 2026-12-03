@@ -196,8 +196,7 @@ namespace HomeShelves
             item.MouseLeave += (s, e) => { if (_selected != index) item.Background = Brushes.Transparent; };
             item.MouseLeftButtonDown += (s, e) =>
             {
-                if (e.ClickCount == 2) Activate(result, false, false);
-                else SetSelected(index);
+                Activate(result, false, false); // a search result opens on a single click, unlike Home's tiles
                 e.Handled = true;
             };
             return item;

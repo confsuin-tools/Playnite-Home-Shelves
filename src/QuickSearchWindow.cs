@@ -23,13 +23,12 @@ namespace HomeShelves
         private readonly SearchList _list;
         private readonly SearchPanel _panel;
         private DateTime _openedAt;
-        private double _fullHeight;
 
         public QuickSearchWindow(HomeShelvesPlugin plugin)
         {
             _plugin = plugin;
             Title = "Playnite search";
-            Width = 680;
+            Width = ScreenLayout.QuickSearchWidth;
             SizeToContent = SizeToContent.Height;
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -43,7 +42,7 @@ namespace HomeShelves
                 FontFamily = font;
 
             // The same search panel as Home's search bar, always open here.
-            var panel = new SearchPanel(plugin, Hide, 20, new Thickness(14, 12, 14, 10)) { Margin = new Thickness(Shadow), Expanded = true };
+            var panel = new SearchPanel(plugin, Hide, 20, new Thickness(14, 12, 14, 10)) { Margin = new Thickness(ScreenLayout.Shadow), Expanded = true };
             _panel = panel;
             _search = panel.Box;
             _list = panel.List;
@@ -104,139 +103,60 @@ namespace HomeShelves
 
         // Positions in physical pixels with the target monitor's own scaling. Converting through WPF units used the
         // scaling of whichever monitor the window was last on, which put it off-centre when monitors differ.
-        private const double Shadow = 16; // transparent margin around the panel, room for its shadow
-        private const double EdgeGap = 12; // between the panel and the taskbar or screen edge
-
         private void Place(ScreenRect start)
         {
-            var monitor = IntPtr.Zero;
-            if (!start.IsEmpty)
-            {
-                var r = new RECT { Left = start.Left, Top = start.Top, Right = start.Right, Bottom = start.Bottom };
-                monitor = MonitorFromRect(ref r, MONITOR_DEFAULTTONULL);
-            }
+            var monitor = start.IsEmpty ? IntPtr.Zero : ScreenLayout.MonitorOf(start);
             if (monitor == IntPtr.Zero)
-            {
-                var cursor = System.Windows.Forms.Cursor.Position;
-                monitor = MonitorFromPoint(new POINT { X = cursor.X, Y = cursor.Y }, MONITOR_DEFAULTTONEAREST);
-            }
-            var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
-            if (!GetMonitorInfo(monitor, ref info))
+                monitor = ScreenLayout.MonitorAtCursor();
+            var layout = ScreenLayout.ForMonitor(monitor);
+            if (layout == null)
                 return;
-            uint dpi = 96;
-            try { if (GetDpiForMonitor(monitor, 0, out var dpiX, out _) == 0) dpi = dpiX; }
-            catch (DllNotFoundException) { }
-            catch (EntryPointNotFoundException) { }
-            var scale = dpi / 96.0;
-            int Px(double units) => (int)Math.Round(units * scale);
 
-            var area = UsableArea(monitor, info);
             var position = _plugin.State.QuickSearchPosition;
-            if (position == QuickSearchPosition.Start && start.IsEmpty)
-                position = QuickSearchPosition.Bottom;
-
-            // At the bottom positions the panel keeps the height of a full list and reaches down to the taskbar, like
-            // Windows' own search panel, so the bar stays put while results come and go.
-            var fixedHeight = position == QuickSearchPosition.Start || position == QuickSearchPosition.Bottom;
-            if (fixedHeight)
+            var full = FullPanelHeight(_plugin);
+            if (ScreenLayout.KeepsFullHeight(position))
             {
                 SizeToContent = SizeToContent.Manual;
-                Height = FullHeight();
+                Height = full + ScreenLayout.Shadow * 2;
             }
             else
             {
                 SizeToContent = SizeToContent.Height;
             }
 
-            var width = Px(Width);
-            var x = area.Left + (area.Right - area.Left - width) / 2;
-            int y;
-            switch (position)
-            {
-                case QuickSearchPosition.Start:
-                    // Centred on Start's panel, ending where it ends (just above the taskbar).
-                    x = start.Left + (start.Width - width) / 2;
-                    y = start.Bottom + Px(Shadow) - Px(Height);
-                    break;
-                case QuickSearchPosition.Top:
-                    y = area.Top + Px(EdgeGap * 4) - Px(Shadow);
-                    break;
-                case QuickSearchPosition.Bottom:
-                    y = area.Bottom - Px(EdgeGap) + Px(Shadow) - Px(Height);
-                    break;
-                default:
-                    y = area.Top + (int)((area.Bottom - area.Top) * 0.22);
-                    break;
-            }
-            x = Math.Max(info.rcMonitor.Left, Math.Min(x, info.rcMonitor.Right - width));
-            y = Math.Max(info.rcMonitor.Top, y);
+            // Lined up with Start's panel when it's known, so a left-aligned taskbar puts it on the left like Start.
+            var width = layout.Px(Width);
+            var x = start.IsEmpty ? layout.Area.Left + (layout.Area.Width - width) / 2 : start.Left + (start.Width - width) / 2;
+            var y = layout.PanelTop(position, full) - layout.Px(ScreenLayout.Shadow);
+            x = Math.Max(layout.Monitor.Left, Math.Min(x, layout.Monitor.Right - width));
+            y = Math.Max(layout.Monitor.Top, y);
             SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
 
-        // The window's height with the most results the list shows, in WPF units. Measured once on a separate copy of
-        // the panel holding a full list of sample rows: the live panel's measurements depend on what it last showed and
-        // on the height the window was given, so they can't be trusted for this.
-        private double FullHeight()
+        private static double _fullPanelHeight;
+
+        // The panel's height with the most results the list shows, in WPF units, shadow not included. Measured once on a
+        // separate copy of the panel holding a full list of sample rows: the live panel's measurements depend on what it
+        // last showed and on the height the window was given, so they can't be trusted for this.
+        internal static double FullPanelHeight(HomeShelvesPlugin plugin)
         {
-            if (_fullHeight > 0)
-                return _fullHeight;
-            var probe = new SearchPanel(_plugin, () => { }, 20, new Thickness(14, 12, 14, 10)) { Margin = new Thickness(Shadow), Expanded = true };
-            System.Windows.Documents.TextElement.SetFontFamily(probe, FontFamily); // inherited from the window by the real panel
+            if (_fullPanelHeight > 0)
+                return _fullPanelHeight;
+            var probe = new SearchPanel(plugin, () => { }, 20, new Thickness(14, 12, 14, 10)) { Expanded = true };
+            if (Application.Current.TryFindResource("FontFamily") is FontFamily font)
+                System.Windows.Documents.TextElement.SetFontFamily(probe, font); // the real panel inherits it from its window
             probe.List.Caption.Text = "RESULTS";
             probe.List.Hint.Text = "Enter";
             for (var i = 0; i < SearchList.MaxRows; i++)
                 probe.List.Rows.Children.Add(probe.List.SampleRow());
-            probe.Measure(new Size(Width, double.PositiveInfinity));
-            _fullHeight = probe.DesiredSize.Height;
-            Playnite.SDK.LogManager.GetLogger().Info($"Home Shelves: a full quick search is {_fullHeight:0.#} tall.");
-            return _fullHeight;
+            probe.Measure(new Size(ScreenLayout.QuickSearchWidth - ScreenLayout.Shadow * 2, double.PositiveInfinity));
+            _fullPanelHeight = probe.DesiredSize.Height;
+            Playnite.SDK.LogManager.GetLogger().Info($"Home Shelves: a full quick search panel is {_fullPanelHeight:0.#} tall.");
+            return _fullPanelHeight;
         }
 
-        // The monitor minus its taskbar. The work area alone isn't enough: with auto-hide on, it includes the space a
-        // hidden taskbar slides into.
-        private static RECT UsableArea(IntPtr monitor, MONITORINFO info)
-        {
-            var area = info.rcWork;
-            var m = info.rcMonitor;
-            foreach (var cls in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
-            {
-                var bar = IntPtr.Zero;
-                while ((bar = FindWindowEx(IntPtr.Zero, bar, cls, null)) != IntPtr.Zero)
-                {
-                    if (MonitorFromWindow(bar, MONITOR_DEFAULTTONEAREST) != monitor || !GetWindowRect(bar, out var r))
-                        continue;
-                    var thickness = Math.Min(r.Right - r.Left, r.Bottom - r.Top);
-                    var horizontal = r.Right - r.Left > r.Bottom - r.Top;
-                    if (horizontal && (r.Top + r.Bottom) / 2 > (m.Top + m.Bottom) / 2) area.Bottom = Math.Min(area.Bottom, m.Bottom - thickness);
-                    else if (horizontal) area.Top = Math.Max(area.Top, m.Top + thickness);
-                    else if ((r.Left + r.Right) / 2 > (m.Left + m.Right) / 2) area.Right = Math.Min(area.Right, m.Right - thickness);
-                    else area.Left = Math.Max(area.Left, m.Left + thickness);
-                }
-            }
-            return area;
-        }
-
-        private const uint MONITOR_DEFAULTTONULL = 0, MONITOR_DEFAULTTONEAREST = 2;
         private const uint SWP_NOSIZE = 0x1, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
 
-        [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
-        [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
-        [StructLayout(LayoutKind.Sequential)]
-        private struct MONITORINFO
-        {
-            public int cbSize;
-            public RECT rcMonitor;
-            public RECT rcWork;
-            public uint dwFlags;
-        }
-
-        [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
-        [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
-        [DllImport("user32.dll")] private static extern IntPtr MonitorFromRect(ref RECT rect, uint flags);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string windowName);
-        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
-        [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
-        [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
         private void OnKey(object sender, KeyEventArgs e)

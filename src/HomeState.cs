@@ -11,7 +11,9 @@ namespace HomeShelves
     internal enum RecentScope { Everything, MainTag }
     internal enum WinKeyTarget { QuickSearch, Home }
     internal enum HomeSearchMode { List, Shelves, Both }
-    internal enum QuickSearchPosition { Start, Top, Middle, Bottom }
+    // Middle is the upper middle (the original position, so its saved name stays); Start is from before the picker and
+    // works like Bottom.
+    internal enum QuickSearchPosition { Start, Top, Middle, Bottom, LowerMiddle, Centre }
 
     // Home page settings and per-section choices, kept between visits and restarts.
     internal class HomeState
