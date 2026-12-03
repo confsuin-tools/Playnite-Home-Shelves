@@ -17,6 +17,7 @@ namespace HomeShelves
     internal class SearchList
     {
         private const int MaxResults = 8;
+        public const int MaxRows = MaxResults + 1; // plus the Windows search row
 
         private readonly HomeShelvesPlugin _plugin;
         private readonly Func<string> _text;
@@ -124,6 +125,9 @@ namespace HomeShelves
                 Rows.Children.Add(Row(_shown[i], i));
             UpdateHint();
         }
+
+        // A row like the Windows search one, for measuring.
+        public FrameworkElement SampleRow() => Row(new Result { WindowsQuery = "x" }, -1);
 
         private FrameworkElement Row(Result result, int index)
         {

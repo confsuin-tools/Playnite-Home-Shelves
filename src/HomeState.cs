@@ -11,6 +11,7 @@ namespace HomeShelves
     internal enum RecentScope { Everything, MainTag }
     internal enum WinKeyTarget { QuickSearch, Home }
     internal enum HomeSearchMode { List, Shelves, Both }
+    internal enum QuickSearchPosition { Start, Top, Middle, Bottom }
 
     // Home page settings and per-section choices, kept between visits and restarts.
     internal class HomeState
@@ -26,6 +27,7 @@ namespace HomeShelves
         public bool WinKeySearch { get; set; } = true;
         public WinKeyTarget WinKeyTarget { get; set; } = WinKeyTarget.QuickSearch;
         public HomeSearchMode HomeSearchMode { get; set; } = HomeSearchMode.List;
+        public QuickSearchPosition QuickSearchPosition { get; set; } = QuickSearchPosition.Middle;
         public bool HomeKey { get; set; }
         public bool SearchWindowsApps { get; set; } = true;
         public bool HomeKeyScreenOnly { get; set; }
@@ -72,6 +74,8 @@ namespace HomeShelves
                     state.WinKeyTarget = target;
                 else if (key == "homeSearch" && Enum.TryParse(value, out HomeSearchMode homeSearch))
                     state.HomeSearchMode = homeSearch;
+                else if (key == "quickSearchPosition" && Enum.TryParse(value, out QuickSearchPosition position))
+                    state.QuickSearchPosition = position;
                 else if (key == "searchWindowsApps" && bool.TryParse(value, out var searchApps))
                     state.SearchWindowsApps = searchApps;
                 else if (key == "homeKey" && bool.TryParse(value, out var homeKey))
@@ -106,6 +110,7 @@ namespace HomeShelves
                 "winKeySearch=" + WinKeySearch,
                 "winKeyTarget=" + WinKeyTarget,
                 "homeSearch=" + HomeSearchMode,
+                "quickSearchPosition=" + QuickSearchPosition,
                 "searchWindowsApps=" + SearchWindowsApps,
                 "homeKey=" + HomeKey,
                 "homeKeyScreenOnly=" + HomeKeyScreenOnly,

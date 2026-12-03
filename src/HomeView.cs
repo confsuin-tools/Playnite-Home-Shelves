@@ -382,12 +382,27 @@ namespace HomeShelves
             target.Items.Add("A quick search window");
             target.Items.Add("Home");
             target.SelectedIndex = (int)_state.WinKeyTarget;
+            startGroup.Children.Add(target);
+            startGroup.Children.Add(SettingLabel("The quick search window opens"));
+            var position = new ComboBox();
+            position.Items.Add("Where the Start menu opens");
+            position.Items.Add("At the top");
+            position.Items.Add("In the middle");
+            position.Items.Add("At the bottom");
+            position.SelectedIndex = (int)_state.QuickSearchPosition;
+            position.IsEnabled = _state.WinKeyTarget == WinKeyTarget.QuickSearch;
+            position.SelectionChanged += (s, e) =>
+            {
+                _state.QuickSearchPosition = (QuickSearchPosition)position.SelectedIndex;
+                _state.Save();
+            };
             target.SelectionChanged += (s, e) =>
             {
                 _state.WinKeyTarget = (WinKeyTarget)target.SelectedIndex;
+                position.IsEnabled = _state.WinKeyTarget == WinKeyTarget.QuickSearch;
                 _state.Save();
             };
-            startGroup.Children.Add(target);
+            startGroup.Children.Add(position);
 
             var homeSearchGroup = Group();
             homeSearchGroup.Children.Add(SettingLabel("Typing on Home shows"));

@@ -326,14 +326,16 @@ namespace HomeShelves
             return true;
         }
 
-        // startWindow is the Start menu's window, so the quick search can open on the same monitor.
+        // startWindow is the Start menu's window. Its rectangle is read before Start closes, so the quick search can open
+        // on the same monitor, or where Start was.
         private void Deliver(char ch, bool first, IntPtr startWindow)
         {
             Application.Current.Dispatcher.BeginInvoke(new Action(() =>
             {
+                var start = first ? ScreenRect.Of(startWindow) : ScreenRect.Empty;
                 if (first)
                     CloseStart();
-                _plugin.StartMenuTyping(ch.ToString(), first, startWindow);
+                _plugin.StartMenuTyping(ch.ToString(), first, start);
             }));
         }
 

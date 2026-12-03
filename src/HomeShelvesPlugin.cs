@@ -315,7 +315,7 @@ namespace HomeShelves
         internal void CloseQuickSearch() => _quickSearch?.Hide();
 
         // Called with the first key typed into the Start menu, then with each key typed while focus moves over.
-        internal void StartMenuTyping(string text, bool first, IntPtr startWindow)
+        internal void StartMenuTyping(string text, bool first, ScreenRect start)
         {
             if (State.WinKeyTarget == WinKeyTarget.QuickSearch)
             {
@@ -325,7 +325,7 @@ namespace HomeShelves
                 {
                     if (State.SearchWindowsApps)
                         WindowsApps.Refresh(); // picks up apps installed since; the results update when it's done
-                    if (!_quickSearch.Open(text, startWindow))
+                    if (!_quickSearch.Open(text, start))
                         WarnFocus();
                 }
                 else
