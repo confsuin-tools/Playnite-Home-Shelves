@@ -24,6 +24,7 @@ namespace HomeShelves
         private const double BaseTileHeight = 200;
         private const int RecentCount = 12;
         private const string IconFont = "Segoe MDL2 Assets";
+        private const double IconGap = 20; // between the header icons on the right
         // Gap between the sidebar and the page, matching Playnite's own views.
         internal const double PageLeft = 12;
         private const double TabTextSize = 22;
@@ -41,6 +42,8 @@ namespace HomeShelves
         private readonly Border _searchPlaceholder;  // keeps the bar's place in the header; the bar floats over it
         private Action _appsChanged;
         private readonly TextBlock _gear;
+        private readonly TextBlock _update;
+        private readonly Action _updateChanged;
 
         private readonly Grid _header;
         private readonly Banner _banner;
@@ -95,8 +98,20 @@ namespace HomeShelves
             _gear = Glyph("", 18);
             _gear.Cursor = Cursors.Hand;
             _gear.ToolTip = "Home settings";
-            _gear.Margin = new Thickness(4, 0, 0, 0);
             _gear.MouseLeftButtonUp += (s, e) => ToggleSettings();
+
+            // Playnite's notifications aren't visible on Home, so a newer release also shows here, as a green download
+            // icon beside the gear. The arrow is drawn 4 units narrower than its glyph box on each side, so the margins
+            // take that back and its visible gaps match the other header icons.
+            _update = Glyph("\uE896", 18);
+            _update.Foreground = new SolidColorBrush(Color.FromRgb(0x4C, 0xA8, 0x2C));
+            _update.Cursor = Cursors.Hand;
+            _update.Background = Brushes.Transparent;
+            _update.Margin = new Thickness(-4, 0, IconGap - 4, 0);
+            WindowChrome.SetIsHitTestVisibleInChrome(_update, true);
+            _update.MouseLeftButtonUp += (s, e) => Updater.OfferPending(_plugin.PlayniteApi);
+            _updateChanged = ShowUpdate;
+            ShowUpdate();
 
             _searchPlaceholder = new Border { Width = BarWidth, VerticalAlignment = VerticalAlignment.Center };
             _searchPlaceholder.LayoutUpdated += (s, e) => PlaceSearch();
@@ -104,6 +119,7 @@ namespace HomeShelves
             var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             right.Children.Add(_searchPlaceholder);
             right.Children.Add(_layoutSwitch);
+            right.Children.Add(_update);
             right.Children.Add(_gear);
 
             // The window's caption buttons sit over the top-right corner, so keep clear of them,
@@ -165,10 +181,13 @@ namespace HomeShelves
                 TakePendingSelect();
                 _appsChanged = () => { if (_panel.Expanded) _list.Refresh(true); };
                 _plugin.WindowsApps.Changed += _appsChanged;
+                Updater.PendingChanged += _updateChanged;
+                ShowUpdate();
             };
             Unloaded += (s, e) =>
             {
                 _plugin.WindowsApps.Changed -= _appsChanged;
+                Updater.PendingChanged -= _updateChanged;
                 if (_plugin.CurrentHome == this)
                     _plugin.CurrentHome = null;
             };
@@ -231,7 +250,7 @@ namespace HomeShelves
             if (font != null)
                 FitUnderlineToIcon(label, underline);
             // Whole pixels, so the underline is as crisp under an icon as under text.
-            var tab = new Grid { Margin = new Thickness(0, 0, 24, 0), Background = Brushes.Transparent, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, UseLayoutRounding = true };
+            var tab = new Grid { Margin = new Thickness(0, 0, font != null ? IconGap : 24, 0), Background = Brushes.Transparent, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, UseLayoutRounding = true };
             if (font != null)
             {
                 // Icon tabs are as tall as the text tabs, so every underline sits on the same line instead of
@@ -575,6 +594,14 @@ namespace HomeShelves
         }
 
         private static TextBlock Wrapped(string text) => new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
+
+        private void ShowUpdate()
+        {
+            var update = Updater.Pending;
+            _update.Visibility = update != null ? Visibility.Visible : Visibility.Collapsed;
+            if (update != null)
+                _update.ToolTip = "Home Shelves " + update.Version.ToString(3) + " is available. Click to see what's new.";
+        }
 
         private static TextBlock SettingLabel(string text)
         {

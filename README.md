@@ -74,7 +74,7 @@ Entries added by hand (not imported by a library plugin) are checked at startup:
 
 ## Updates
 
-When Playnite starts, Home Shelves checks this repository's latest release. If it's newer than the installed version, a notification offers it; clicking the notification downloads it and opens Playnite's install prompt. The check can be turned off in the settings card.
+When Playnite starts, Home Shelves checks this repository's releases. If there's a newer one than the installed version, a notification offers it, and Home shows a green download icon next to the gear (Playnite's notifications aren't visible on Home). Either one opens what's changed in every release since the installed version, with the option to install; installing downloads the new version and opens Playnite's install prompt. The check can be turned off in the settings card.
 
 ## Settings
 
