@@ -154,8 +154,25 @@ namespace HomeShelves
             var target = "shell:AppsFolder\\" + app.Id;
             try
             {
+                var native = InSystem32(app);
+                _logger.Debug("Home Shelves: opening " + app.Name + " (" + (app.ExePath ?? app.Id) + ")" + (asAdmin ? " as admin" : "") + (native ? " through the native System32" : ""));
                 if (asAdmin && app.ExePath != null)
-                    Process.Start(new ProcessStartInfo(app.ExePath) { UseShellExecute = true, Verb = "runas", WorkingDirectory = Path.GetDirectoryName(app.ExePath) });
+                {
+                    var admin = new ProcessStartInfo(app.ExePath) { UseShellExecute = true, Verb = "runas", WorkingDirectory = Path.GetDirectoryName(app.ExePath) };
+                    if (!native)
+                        Process.Start(admin);
+                    else
+                    {
+                        // An admin launch through Sysnative shows no UAC prompt and starts nothing, so redirection is turned
+                        // off for this one call instead, as Microsoft's file system redirector documentation describes.
+                        if (!Wow64DisableWow64FsRedirection(out var previous))
+                            throw new Win32Exception(Marshal.GetLastWin32Error(), "couldn't turn off System32 redirection");
+                        try { Process.Start(admin); }
+                        finally { Wow64RevertWow64FsRedirection(previous); }
+                    }
+                }
+                else if (native)
+                    Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + target + "\""));
                 else
                     Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
             }
@@ -166,7 +183,31 @@ namespace HomeShelves
             catch (Exception e)
             {
                 _logger.Error(e, "Home Shelves: couldn't open " + app.Name);
+                // A dialog, since Playnite's notifications aren't visible on Home or from the quick search.
+                API.Instance?.Dialogs.ShowErrorMessage(e.Message, "Home Shelves couldn't open " + app.Name);
             }
+        }
+
+        // Playnite runs as 32-bit, and Windows redirects a 32-bit process's System32 launches to SysWOW64, which opens
+        // the 32-bit copies ("Task Manager (32 bit)", an x86 Command Prompt), with or without a UAC prompt. So on 64-bit
+        // Windows, these programs open through 64-bit Explorer, which uses their Start menu entry as normal.
+        private static readonly bool Redirected = Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess;
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool Wow64DisableWow64FsRedirection(out IntPtr previous);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool Wow64RevertWow64FsRedirection(IntPtr previous);
+
+        // Everything under System32, plus regedit.exe in the Windows folder, the paths Microsoft's file system redirector
+        // documentation lists.
+        private static bool InSystem32(WindowsApp app)
+        {
+            if (!Redirected || app.ExePath == null)
+                return false;
+            var path = Path.GetFullPath(app.ExePath);
+            var system32 = Environment.SystemDirectory.TrimEnd('\\') + "\\";
+            var regedit = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "regedit.exe");
+            return path.StartsWith(system32, StringComparison.OrdinalIgnoreCase) || string.Equals(path, regedit, StringComparison.OrdinalIgnoreCase);
         }
 
         public bool CanShowLocation(WindowsApp app) => app.ExePath != null && File.Exists(app.ExePath);

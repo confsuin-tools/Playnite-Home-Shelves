@@ -95,7 +95,7 @@ namespace HomeShelves
                     var inPlaynite = new HashSet<string>(games.Select(g => g.Name), StringComparer.OrdinalIgnoreCase);
                     ranked.AddRange(_plugin.WindowsApps.Apps
                         .Where(a => !inPlaynite.Contains(a.Name))
-                        .Select(a => new { Result = new Result { App = a }, Score = Best(Search.Score(a.Name, query), a.Keyword == null ? null : Search.Score(a.Keyword, query)), Kind = 1, Recent = (long)_plugin.WindowsApps.UseCount(a), Name = a.Name })
+                        .Select(a => new { Result = new Result { App = a }, Score = Best(Search.Score(a.Name, query), KeywordScore(a, query)), Kind = 1, Recent = (long)_plugin.WindowsApps.UseCount(a), Name = a.Name })
                         .Where(r => r.Score.HasValue));
                 }
                 // Better match first; on equal matches Playnite entries before apps, then the most used.
@@ -115,6 +115,13 @@ namespace HomeShelves
                 _selected = Math.Max(0, _shown.FindIndex(r => r.Key == selectedKey));
             BuildRows();
         }
+
+        // A match on the program's file name ranks after every match on a name, since many shortcuts run the same
+        // program (several Start menu entries run powershell.exe).
+        private const int KeywordRank = 10;
+
+        private static int? KeywordScore(WindowsApp app, string query) =>
+            app.Keyword == null ? null : Search.Score(app.Keyword, query) + KeywordRank;
 
         private static int? Best(int? a, int? b) => a.HasValue && b.HasValue ? Math.Min(a.Value, b.Value) : a ?? b;
 
