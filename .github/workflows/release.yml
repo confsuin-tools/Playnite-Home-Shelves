@@ -23,6 +23,10 @@ jobs:
         run: |
           version=$(sed -n 's/^Version:[[:space:]]*//p' extension.yaml | tr -d '\r[:space:]')
           if [ -z "$version" ]; then echo "::error::No Version line in extension.yaml"; exit 1; fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::extension.yaml has version $version. Four-part versions are for test builds; set the release's three-part version (X.Y.Z) and push again."
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Check for an existing release

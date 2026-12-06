@@ -171,7 +171,7 @@ namespace HomeShelves
                         finally { Wow64RevertWow64FsRedirection(previous); }
                     }
                 }
-                else if (native)
+                else if (Redirected)
                     Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + target + "\""));
                 else
                     Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
@@ -189,8 +189,10 @@ namespace HomeShelves
         }
 
         // Playnite runs as 32-bit, and Windows redirects a 32-bit process's System32 launches to SysWOW64, which opens
-        // the 32-bit copies ("Task Manager (32 bit)", an x86 Command Prompt), with or without a UAC prompt. So on 64-bit
-        // Windows, these programs open through 64-bit Explorer, which uses their Start menu entry as normal.
+        // the 32-bit copies ("Task Manager (32 bit)", an x86 Command Prompt), with or without a UAC prompt. A 32-bit
+        // process also reads "Program Files" in a Start menu shortcut as "Program Files (x86)", so a shortcut that stores
+        // its target that way (Chrome's does) points at a file that doesn't exist. So on 64-bit Windows, apps open
+        // through 64-bit Explorer, which uses their Start menu entry as normal.
         private static readonly bool Redirected = Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess;
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool Wow64DisableWow64FsRedirection(out IntPtr previous);
@@ -261,7 +263,10 @@ namespace HomeShelves
             {
                 var iid = typeof(IShellItemImageFactory).GUID;
                 SHCreateItemFromParsingName("shell:AppsFolder\\" + app.Id, IntPtr.Zero, ref iid, out var factory);
-                if (factory.GetImage(new SIZE { cx = pixels, cy = pixels }, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, out bitmap) == 0)
+                // A Store app's logo comes back as an image rather than an icon, so asking for an icon only gets
+                // Windows' blank file icon. Store apps are the ones whose id is "package family name!app id".
+                var flags = app.Id.Contains("!") ? SIIGBF_BIGGERSIZEOK : SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK;
+                if (factory.GetImage(new SIZE { cx = pixels, cy = pixels }, flags, out bitmap) == 0)
                     image = FromHBitmap(bitmap);
                 Marshal.ReleaseComObject(factory);
             }
