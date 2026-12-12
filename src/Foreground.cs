@@ -36,6 +36,7 @@ namespace HomeShelves
             if (handle == IntPtr.Zero)
                 return false;
 
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             SendBlankInput();
             SetForegroundWindow(handle);
             if (GetForegroundWindow() != handle)
@@ -72,6 +73,8 @@ namespace HomeShelves
             }
             if (!ok)
                 _logger.Warn("Home Shelves: Windows didn't let Playnite take focus from " + ForegroundDescription() + ".");
+            if (watch.ElapsedMilliseconds >= 200)
+                _logger.Warn($"Home Shelves: bringing a window forward took {watch.ElapsedMilliseconds} ms.");
             return ok;
         }
 

@@ -66,6 +66,7 @@ namespace HomeShelves
 
         public override void OnApplicationStarted(OnApplicationStartedEventArgs args)
         {
+            UiWatchdog.Start(Application.Current.Dispatcher);
             if (State.OpenOnStart)
                 Application.Current.Dispatcher.BeginInvoke(new Action(() => OpenHome()), DispatcherPriority.ApplicationIdle);
             Application.Current.Dispatcher.BeginInvoke(new Action(() =>
@@ -90,6 +91,7 @@ namespace HomeShelves
 
         public override void OnApplicationStopped(OnApplicationStoppedEventArgs args)
         {
+            UiWatchdog.Stop();
             _winKeySearch.Dispose();
             _desktop.Stop();
             _processWatch?.Stop();
@@ -312,7 +314,7 @@ namespace HomeShelves
         internal void SetQuickSearchHandle(IntPtr handle) => _winKeySearch.QuickSearchHandle = handle;
         internal void QuickSearchType(string text) => _quickSearch?.Append(text);
         internal void QuickSearchKey(System.Windows.Input.Key key, bool ctrl, bool shift) => _quickSearch?.TypeKey(key, ctrl, shift);
-        internal void CloseQuickSearch() => _quickSearch?.Hide();
+        internal void CloseQuickSearch() => _quickSearch?.Dismiss();
 
         // Called with the first key typed into the Start menu, then with each key typed while focus moves over.
         internal void StartMenuTyping(string text, bool first, ScreenRect start)
@@ -325,11 +327,14 @@ namespace HomeShelves
                 {
                     if (State.SearchWindowsApps)
                         WindowsApps.Refresh(); // picks up apps installed since; the results update when it's done
-                    if (!_quickSearch.Open(text, start))
+                    if (!UiWatchdog.Timed("opening the quick search", () => _quickSearch.Open(text, start)))
                         WarnFocus();
+                    LogManager.GetLogger().Debug($"Home Shelves: quick search opened for '{text}', in front: {HomeShelves.Foreground.ForegroundDescription()}.");
                 }
                 else
                 {
+                    if (!_quickSearch.IsVisible)
+                        LogManager.GetLogger().Warn($"Home Shelves: '{text}' typed in Start went to the quick search while it was hidden.");
                     _quickSearch.Append(text);
                 }
                 return;

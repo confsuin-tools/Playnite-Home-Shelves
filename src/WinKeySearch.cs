@@ -36,7 +36,20 @@ namespace HomeShelves
         // The quick search window while it's open. Windows often won't let it take keyboard focus from the app
         // behind the Start menu (a game, say), so while it's open but not focused, its keys are taken here
         // and a click outside it closes it.
-        internal volatile IntPtr QuickSearchHandle = IntPtr.Zero;
+        private volatile IntPtr _quickSearchHandle = IntPtr.Zero;
+
+        // The quick search's window while it's showing. Once it closes, keys typed in Start start a new search instead of
+        // being carried over to it.
+        internal IntPtr QuickSearchHandle
+        {
+            get => _quickSearchHandle;
+            set
+            {
+                _quickSearchHandle = value;
+                if (value == IntPtr.Zero)
+                    _redirectingUntil = DateTime.MinValue;
+            }
+        }
 
         // Which features use the hook: Start menu typing, and Win+D showing Playnite.
         internal volatile bool SearchEnabled;
@@ -330,11 +343,17 @@ namespace HomeShelves
         // on the same monitor, or where Start was.
         private void Deliver(char ch, bool first, IntPtr startWindow)
         {
+            var caught = Stopwatch.StartNew();
             Application.Current.Dispatcher.BeginInvoke(new Action(() =>
             {
+                var waited = caught.ElapsedMilliseconds;
                 var start = first ? ScreenRect.Of(startWindow) : ScreenRect.Empty;
                 if (first)
-                    CloseStart();
+                {
+                    UiWatchdog.Timed("closing Start", CloseStart);
+                    StartCloseTrace.Follow(startWindow);
+                }
+                LogManager.GetLogger().Debug($"Home Shelves: Start typing '{ch}'{(first ? " (first key)" : "")} handled {waited} ms after the key{(first ? ", Start " + (StartMenuInFront() ? "still in front" : "closed") : "")}.");
                 _plugin.StartMenuTyping(ch.ToString(), first, start);
             }));
         }
@@ -386,6 +405,15 @@ namespace HomeShelves
             }
             LogManager.GetLogger().Warn("Home Shelves: Start didn't close through the taskbar, so the Escape fallback closed it.");
             PressEscape();
+            // Windows only lets Playnite take focus once Start (or Windows Search) is gone.
+            watch.Restart();
+            while (watch.ElapsedMilliseconds < 500)
+            {
+                if (!StartMenuInFront())
+                    return;
+                Thread.Sleep(5);
+            }
+            LogManager.GetLogger().Warn("Home Shelves: Start was still in front 500 ms after Escape.");
         }
 
         private static void PressEscape()

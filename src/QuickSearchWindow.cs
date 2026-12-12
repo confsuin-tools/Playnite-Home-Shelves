@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -42,16 +43,16 @@ namespace HomeShelves
                 FontFamily = font;
 
             // The same search panel as Home's search bar, always open here.
-            var panel = new SearchPanel(plugin, Hide, 20, new Thickness(14, 12, 14, 10)) { Margin = new Thickness(ScreenLayout.Shadow), Expanded = true };
+            var panel = new SearchPanel(plugin, Dismiss, 20, new Thickness(14, 12, 14, 10)) { Margin = new Thickness(ScreenLayout.Shadow), Expanded = true };
             _panel = panel;
             _search = panel.Box;
             _list = panel.List;
-            _search.TextChanged += (s, e) => _list.Refresh();
+            _search.TextChanged += (s, e) => UiWatchdog.Timed("updating the quick search results", () => _list.Refresh());
             Content = panel;
 
             PreviewKeyDown += OnKey;
             Deactivated += (s, e) => OnDeactivated();
-            _plugin.WindowsApps.Changed += () => { if (IsVisible) _list.Refresh(true); };
+            _plugin.WindowsApps.Changed += () => { if (IsVisible) UiWatchdog.Timed("updating the quick search for new apps", () => _list.Refresh(true)); };
             IsVisibleChanged += (s, e) => _plugin.SetQuickSearchHandle(IsVisible ? new System.Windows.Interop.WindowInteropHelper(this).Handle : IntPtr.Zero);
         }
 
@@ -59,14 +60,39 @@ namespace HomeShelves
         // land just after this window took focus. That isn't the user leaving, so the window takes focus back.
         private void OnDeactivated()
         {
+            if (_closing)
+                return; // closing on purpose, such as opening a result
             var sinceOpen = DateTime.Now - _openedAt;
             if (sinceOpen < TimeSpan.FromSeconds(1))
             {
                 Playnite.SDK.LogManager.GetLogger().Info($"Home Shelves: quick search lost focus to {HomeShelves.Foreground.ForegroundDescription()} {sinceOpen.TotalMilliseconds:0} ms after opening; taking it back.");
-                Dispatcher.BeginInvoke(new Action(() => { if (IsVisible) HomeShelves.Foreground.Bring(this); }));
+                Dispatcher.BeginInvoke(new Action(() => { if (IsVisible && !_closing) HomeShelves.Foreground.Bring(this); }));
                 return;
             }
-            Hide();
+            Dismiss();
+        }
+
+        private int _dismissing;
+        private bool _closing;
+
+        // Windows keeps the last picture of this see-through window and shows it the moment the window is shown again,
+        // before the new search is drawn. So the window is made blank first and hidden once that blank picture has
+        // been drawn, leaving nothing old to show next time.
+        internal void Dismiss()
+        {
+            if (!IsVisible)
+                return;
+            var token = ++_dismissing;
+            _closing = true;
+            Opacity = 0;
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            timer.Tick += (s, e) =>
+            {
+                timer.Stop();
+                if (token == _dismissing)
+                    Hide();
+            };
+            timer.Start();
         }
 
         // Shows the window on the Start menu's monitor (or the mouse's, without one) and starts a search.
@@ -74,14 +100,19 @@ namespace HomeShelves
         public bool Open(string text, ScreenRect start)
         {
             _openedAt = DateTime.Now;
+            _dismissing++; // a search started while closing keeps the window open
+            _closing = false;
             _search.Text = text ?? string.Empty;
             _list.Refresh();
             if (!IsVisible)
             {
                 new WindowInteropHelper(this).EnsureHandle();
                 Place(start);
+                Opacity = 0;
                 Show();
             }
+            if (Opacity < 1)
+                Dispatcher.BeginInvoke(new Action(() => Opacity = 1), DispatcherPriority.Background);
             var ok = HomeShelves.Foreground.Bring(this);
             _search.Focus();
             Keyboard.Focus(_search);
@@ -171,7 +202,7 @@ namespace HomeShelves
         {
             switch (key)
             {
-                case Key.Escape: Hide(); return true;
+                case Key.Escape: Dismiss(); return true;
                 case Key.Back:
                     var keep = _search.Text.Length > 0 ? _search.Text.Length - 1 : 0;
                     if (ctrl)
