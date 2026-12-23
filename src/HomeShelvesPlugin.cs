@@ -279,6 +279,7 @@ namespace HomeShelves
             // Opens Start by asking the taskbar for it (WM_SYSCOMMAND SC_TASKLIST), which no held key can interfere with.
             // If Start isn't in front shortly after, it falls back to pressing Win, once Shift, Ctrl and Alt are released
             // (Win pressed together with Shift doesn't bring Start up).
+            var trace = new StartTrace("Shift+Enter, modifiers " + (Foreground.ModifierHeld() ? "held" : "released") + ", taskbar message sent");
             Foreground.StartMenuMessage();
             var waited = 0;
             var winSent = false;
@@ -292,6 +293,7 @@ namespace HomeShelves
                     if (winSent)
                         LogManager.GetLogger().Warn("Home Shelves: Start didn't open through the taskbar, so the Win key fallback opened it.");
                     _winKeySearch.WindowsSearchActive = true; // further typing stays in Windows search
+                    trace.Note("typing " + text.Length + " characters");
                     Foreground.SendText(text);
                 }
                 else if (!winSent && waited >= 600 && (!Foreground.ModifierHeld() || waited >= 1500))
@@ -299,6 +301,7 @@ namespace HomeShelves
                     Foreground.SendKeys(new KeyStroke(0x5B, false), new KeyStroke(0x5B, true)); // Win, injected, so the hook leaves it alone
                     winSent = true;
                     waited = 0;
+                    trace.Note("Win key sent");
                 }
                 else if (winSent && waited >= 2000)
                 {

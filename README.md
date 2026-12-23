@@ -41,7 +41,7 @@ With **Typing in the Start menu searches Playnite** turned on, pressing Win and 
 
 Besides the Playnite library, the search finds the apps in Windows' own app list (the Start menu's "All apps": File Explorer, browsers, Store apps and so on), with their own icons. Apps are matched by name and by program file name, so "cmd" finds Command Prompt. An app that's also in Playnite appears once, as the Playnite entry; on equally good matches Playnite entries come first, and apps opened often rise. **Include Windows apps in the search** turns this off.
 
-The last row hands the typed text to Windows search, for files, settings and web results. Typing then stays in Windows search until the Start menu closes.
+The last row hands the typed text to Windows search, for files, settings and web results. Typing then stays in Windows search until the Start menu closes or you press the Windows key again, which brings back Playnite's search.
 
 | Action | Input |
 |---|---|

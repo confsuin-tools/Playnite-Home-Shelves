@@ -144,6 +144,7 @@ namespace HomeShelves
                     var info = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
                     var down = wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN;
                     var up = wParam == (IntPtr)WM_KEYUP || wParam == (IntPtr)WM_SYSKEYUP;
+                    StartTrace.Current?.Key(info.vkCode, down, (info.flags & LLKHF_INJECTED) != 0);
                     if ((info.flags & LLKHF_INJECTED) == 0)
                     {
                         if (WinKeys(info.vkCode, down, up))
@@ -196,8 +197,8 @@ namespace HomeShelves
             {
                 if (down)
                 {
-                    // A fresh press of Win, with the Start menu closed, starts over: typing goes to Playnite again.
-                    if (_winHeld == 0 && WindowsSearchActive && !StartMenuInFront())
+                    // A fresh press of Win starts over, also while Start is still open from a Windows search: typing goes to Playnite again.
+                    if (_winHeld == 0)
                         WindowsSearchActive = false;
                     if (_winHeld == 0)
                         _winHeld = vk;
